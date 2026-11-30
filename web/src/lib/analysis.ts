@@ -1,0 +1,206 @@
+/**
+ * Area analysis: what is documented within a radius of a point, per source.
+ *
+ * Lines contribute the length of each segment whose midpoint lies inside the
+ * circle (an approximation that is exact in the limit of short segments).
+ * Nothing here infers a value: every count distinguishes documented values
+ * from unknown ones.
+ */
+
+import type { DecodedLayer, Props } from "./layers";
+
+export type RegionLayers = Partial<Record<"osm_paths" | "osm_points" | "ps_labels" | "ps_streets" | "ramps" | "sidewalks", DecodedLayer>>;
+
+const R = 6_371_008.8;
+const rad = Math.PI / 180;
+
+export function distanceM(lon1: number, lat1: number, lon2: number, lat2: number): number {
+  const dLat = (lat2 - lat1) * rad;
+  const dLon = (lon2 - lon1) * rad;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * rad) * Math.cos(lat2 * rad) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(a)));
+}
+
+export type Tally = Record<string, number>;
+
+function bump(t: Tally, key: string | null | undefined, by = 1) {
+  const k = key ?? "unknown";
+  t[k] = (t[k] ?? 0) + by;
+}
+
+export interface Share {
+  key: string;
+  label: string;
+  numerator: number;
+  denominator: number;
+  unit: "count" | "m";
+}
+
+export interface AreaAnalysis {
+  center: [number, number];
+  radiusM: number;
+  crossings: { total: number; kerbStatus: Tally; tactile: Tally; control: Tally };
+  paths: { totalM: number; byKind: Tally; surfaceClassM: Tally; smoothnessDocM: number; widthDocM: number; inclineDocM: number; narrowM: number };
+  steps: { count: number; ramp: Tally };
+  barriers: { count: number; byType: Tally };
+  places: { count: number; wheelchair: Tally };
+  elevators: number;
+  ps: null | { labels: Tally; disputed: number; auditedM: number; problemsBySeverity: Tally };
+  ramps: null | { presence: Tally; condition: Tally };
+  sidewalks: null | { totalM: number; conditionM: Tally; narrowM: number };
+  documentation: Share[];
+}
+
+/** Segment lengths of a flat line whose midpoints fall within the circle. */
+function lineLengthWithin(c: Float64Array, lon: number, lat: number, r: number): number {
+  let total = 0;
+  for (let j = 0; j + 3 < c.length; j += 2) {
+    const mx = (c[j] + c[j + 2]) / 2;
+    const my = (c[j + 1] + c[j + 3]) / 2;
+    if (distanceM(lon, lat, mx, my) <= r) total += distanceM(c[j], c[j + 1], c[j + 2], c[j + 3]);
+  }
+  return total;
+}
+
+/** Cheap bounding-box rejection before exact distances. */
+function lineNear(c: Float64Array, lon: number, lat: number, dLon: number, dLat: number): boolean {
+  for (let j = 0; j < c.length; j += 2) {
+    if (Math.abs(c[j] - lon) <= dLon && Math.abs(c[j + 1] - lat) <= dLat) return true;
+  }
+  return false;
+}
+
+function eachPoint(layer: DecodedLayer | undefined, lon: number, lat: number, r: number, fn: (p: Props) => void) {
+  if (!layer) return;
+  for (let i = 0; i < layer.props.length; i++) {
+    const c = layer.coords[i];
+    if (distanceM(lon, lat, c[0], c[1]) <= r) fn(layer.props[i]);
+  }
+}
+
+function eachLine(layer: DecodedLayer | undefined, lon: number, lat: number, r: number, fn: (p: Props, m: number) => void) {
+  if (!layer) return;
+  const dLat = (r / R / rad) * 1.2;
+  const dLon = dLat / Math.max(0.2, Math.cos(lat * rad));
+  for (let i = 0; i < layer.props.length; i++) {
+    const c = layer.coords[i];
+    if (!lineNear(c, lon, lat, dLon + 0.002, dLat + 0.002)) continue;
+    const m = lineLengthWithin(c, lon, lat, r);
+    if (m > 0) fn(layer.props[i], m);
+  }
+}
+
+export const NARROW_M = 0.9;
+const PS_PROBLEMS = new Set(["NoCurbRamp", "Obstacle", "SurfaceProblem", "NoSidewalk"]);
+
+export function analyzeArea(layers: RegionLayers, lon: number, lat: number, radiusM: number): AreaAnalysis {
+  const crossings = { total: 0, kerbStatus: {} as Tally, tactile: {} as Tally, control: {} as Tally };
+  const barriers = { count: 0, byType: {} as Tally };
+  const places = { count: 0, wheelchair: {} as Tally };
+  let elevators = 0;
+  eachPoint(layers.osm_points, lon, lat, radiusM, (p) => {
+    switch (p.kind) {
+      case "crossing":
+        crossings.total++;
+        bump(crossings.kerbStatus, p.kerb_status as string);
+        bump(crossings.tactile, p.tactile as string | null);
+        bump(crossings.control, p.control as string | null);
+        break;
+      case "barrier":
+        barriers.count++;
+        bump(barriers.byType, p.barrier as string);
+        break;
+      case "place":
+        if (p.name) {
+          places.count++;
+          bump(places.wheelchair, p.wheelchair as string | null);
+        }
+        break;
+      case "elevator":
+        elevators++;
+        break;
+    }
+  });
+
+  const paths = { totalM: 0, byKind: {} as Tally, surfaceClassM: {} as Tally, smoothnessDocM: 0, widthDocM: 0, inclineDocM: 0, narrowM: 0 };
+  const steps = { count: 0, ramp: {} as Tally };
+  eachLine(layers.osm_paths, lon, lat, radiusM, (p, m) => {
+    if (p.kind === "steps") {
+      steps.count++;
+      bump(steps.ramp, p.ramp_wheelchair as string | null);
+      return;
+    }
+    bump(paths.byKind, p.kind as string, m);
+    if (p.kind === "crossing") return; // crossings are counted as points
+    paths.totalM += m;
+    bump(paths.surfaceClassM, p.surface_class as string | null, m);
+    if (p.smoothness) paths.smoothnessDocM += m;
+    if (p.width_m != null) {
+      paths.widthDocM += m;
+      if ((p.width_m as number) < NARROW_M) paths.narrowM += m;
+    }
+    if (p.incline_pct != null) paths.inclineDocM += m;
+  });
+
+  let ps: AreaAnalysis["ps"] = null;
+  if (layers.ps_labels) {
+    ps = { labels: {}, disputed: 0, auditedM: 0, problemsBySeverity: {} };
+    const acc = ps;
+    eachPoint(layers.ps_labels, lon, lat, radiusM, (p) => {
+      if (p.validation === "disputed") {
+        acc.disputed++;
+        return;
+      }
+      bump(acc.labels, p.label_type as string);
+      if (PS_PROBLEMS.has(p.label_type as string)) bump(acc.problemsBySeverity, p.severity == null ? null : String(p.severity));
+    });
+    eachLine(layers.ps_streets, lon, lat, radiusM, (_p, m) => (acc.auditedM += m));
+  }
+
+  let ramps: AreaAnalysis["ramps"] = null;
+  if (layers.ramps) {
+    ramps = { presence: {}, condition: {} };
+    const acc = ramps;
+    eachPoint(layers.ramps, lon, lat, radiusM, (p) => {
+      bump(acc.presence, p.presence as string);
+      if (p.presence === "present") bump(acc.condition, p.condition as string | null);
+    });
+  }
+
+  let sidewalks: AreaAnalysis["sidewalks"] = null;
+  if (layers.sidewalks) {
+    sidewalks = { totalM: 0, conditionM: {}, narrowM: 0 };
+    const acc = sidewalks;
+    eachLine(layers.sidewalks, lon, lat, radiusM, (p, m) => {
+      acc.totalM += m;
+      bump(acc.conditionM, p.condition as string | null, m);
+      if (p.width_m != null && (p.width_m as number) < NARROW_M) acc.narrowM += m;
+    });
+  }
+
+  const documented = (t: Tally, total: number) => total - (t.unknown ?? 0);
+  const documentation: Share[] = [
+    { key: "kerb", label: "Crossings with kerb information", numerator: crossings.total - (crossings.kerbStatus.undocumented ?? 0), denominator: crossings.total, unit: "count" },
+    { key: "tactile", label: "Crossings with tactile-paving information", numerator: documented(crossings.tactile, crossings.total), denominator: crossings.total, unit: "count" },
+    { key: "surface", label: "Path length with surface", numerator: documented(paths.surfaceClassM, paths.totalM), denominator: paths.totalM, unit: "m" },
+    { key: "smoothness", label: "Path length with smoothness", numerator: paths.smoothnessDocM, denominator: paths.totalM, unit: "m" },
+    { key: "width", label: "Path length with width", numerator: paths.widthDocM, denominator: paths.totalM, unit: "m" },
+    { key: "incline", label: "Path length with incline", numerator: paths.inclineDocM, denominator: paths.totalM, unit: "m" },
+    { key: "wheelchair", label: "Named places with wheelchair information", numerator: documented(places.wheelchair, places.count), denominator: places.count, unit: "count" },
+  ];
+
+  return { center: [lon, lat], radiusM, crossings, paths, steps, barriers, places, elevators, ps, ramps, sidewalks, documentation };
+}
+
+/** Side-by-side comparison rows for two analyses (shares are 0–1 or null when undefined). */
+export function compareShares(a: AreaAnalysis, b: AreaAnalysis): Array<{ key: string; label: string; a: number | null; b: number | null }> {
+  return a.documentation.map((s, i) => {
+    const t = b.documentation[i];
+    return {
+      key: s.key,
+      label: s.label,
+      a: s.denominator > 0 ? s.numerator / s.denominator : null,
+      b: t.denominator > 0 ? t.numerator / t.denominator : null,
+    };
+  });
+}

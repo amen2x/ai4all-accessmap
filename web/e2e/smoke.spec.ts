@@ -21,13 +21,53 @@ async function expectNoSeriousA11yViolations(page: Page) {
   expect(serious.map((v) => `${v.id}: ${v.help} (${v.nodes.length})`)).toEqual([]);
 }
 
-test("home page explains the project and links to every tool", async ({ page }) => {
+test("home page leads into the product", async ({ page }) => {
   const errors = trackErrors(page);
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("sidewalk data");
-  for (const name of ["Explore Amsterdam's sidewalk network", "Check a single segment", "Search crowd-labelled US addresses"]) {
-    await expect(page.getByRole("link", { name: new RegExp(name) })).toBeVisible();
-  }
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("documented about a sidewalk");
+  await expect(page.getByRole("link", { name: "Open the explorer" })).toBeVisible();
+  for (const city of ["Seattle", "Washington, DC"]) await expect(page.getByRole("link", { name: new RegExp(city) }).first()).toBeVisible();
+  await expectNoSeriousA11yViolations(page);
+  expect(errors).toEqual([]);
+});
+
+test("explore: region analysis, layers, search and shareable URL", async ({ page, isMobile }) => {
+  const errors = trackErrors(page);
+  await page.goto("/explore?region=seattle-capitol-hill");
+  await expect(page.getByRole("combobox", { name: /Search a place/ })).toBeVisible();
+  await expect(page.getByText(/Loading Seattle data/)).toBeHidden({ timeout: 30_000 });
+
+  await page.getByRole("button", { name: "Use map centre" }).click();
+  await expect(page.getByRole("region", { name: "Area summary" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Crossings \(\d+\)$/ })).toBeVisible();
+  await expect(page).toHaveURL(/at=-122\./);
+
+  await page.getByRole("checkbox", { name: /Project Sidewalk labels/ }).check();
+  await expect(page).toHaveURL(/layers=[^&]*ps/);
+
+  const box = page.getByRole("combobox", { name: /Search a place/ });
+  await box.fill("broadway");
+  const option = page.getByRole("option", { name: /Broadway/ }).first();
+  await expect(option).toBeVisible({ timeout: 15_000 });
+  await option.click();
+  await expect(page.getByRole("region", { name: "Area summary" })).toBeVisible();
+
+  if (!isMobile) await expectNoSeriousA11yViolations(page);
+  expect(errors).toEqual([]);
+});
+
+test("explore restores an analysis from a shared link and compares two spots", async ({ page }) => {
+  await page.goto("/explore?region=washington-dc-downtown&at=-77.03000,38.90300&vs=-77.02000,38.90800&r=500");
+  await expect(page.getByRole("heading", { name: /Comparison \(500 m radius\)/ })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("columnheader", { name: "Area B" })).toBeVisible();
+});
+
+test("coverage page shows every region with its gaps", async ({ page }) => {
+  const errors = trackErrors(page);
+  await page.goto("/coverage");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("missing");
+  await expect(page.getByRole("article")).toHaveCount(4);
+  await expect(page.getByRole("img", { name: /OSM documentation index.*Seattle/ })).toBeVisible();
   await expectNoSeriousA11yViolations(page);
   expect(errors).toEqual([]);
 });

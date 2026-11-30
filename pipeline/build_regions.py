@@ -409,7 +409,84 @@ def main(argv: list[str] | None = None) -> int:
         },
     )
     write_json(paths.ROOT / "web" / "src" / "lib" / "generated" / "schema.json", S.vocabularies())
+    write_layer_fixture()
+    write_osm_parse_fixture()
     return 0
+
+
+def write_osm_parse_fixture(radius_m: float = 100.0) -> None:
+    """Raw Overpass elements around two real points plus the Python parse, for the TS port (live mode)."""
+    import math
+
+    cases = []
+    for region_id, (lon0, lat0) in (
+        ("seattle-capitol-hill", (-122.3195, 47.6150)),
+        ("amsterdam-centrum", (4.9005, 52.3725)),
+    ):
+        elements, _ = osm.fetch(regions.get(region_id))
+
+        def near(el, lon0=lon0, lat0=lat0):
+            pts = [(p["lon"], p["lat"]) for p in el.get("geometry") or [] if p] or (
+                [(el["lon"], el["lat"])]
+                if "lat" in el
+                else [(el["center"]["lon"], el["center"]["lat"])]
+                if "center" in el
+                else []
+            )
+            return any(cov.haversine_m((lon0, lat0), q) <= radius_m for q in pts)
+
+        subset = [el for el in elements if near(el)]
+        # Drop address-only and place-only elements (live mode does not query them).
+        subset = [
+            el
+            for el in subset
+            if not (
+                (el.get("tags") or {}).get("addr:housenumber")
+                and not any(k in (el.get("tags") or {}) for k in osm.POI_KEYS)
+                and not (el.get("tags") or {}).get("wheelchair")
+            )
+        ]
+        parsed = osm.parse(subset)
+        units = osm.crossing_units(parsed)
+        cases.append(
+            {
+                "region": region_id,
+                "center": [lon0, lat0],
+                "elements": subset,
+                "paths": [{**p, "geom": [list(g) for g in p["geom"]]} for p in parsed["paths"]],
+                "points": parsed["points"],
+                "units": units,
+            }
+        )
+        assert math.isfinite(lon0)
+    write_json(paths.WEB_FIXTURES / "osm_parse_parity.json", {"cases": cases})
+
+
+def write_layer_fixture() -> None:
+    """Encoded layers plus Python's decoding, for the TypeScript parity test."""
+    import json
+
+    cases = []
+    for region_id, name in (
+        ("amsterdam-centrum", "osm_points"),
+        ("seattle-capitol-hill", "osm_paths"),
+        ("washington-dc-downtown", "ps_labels"),
+    ):
+        f = OUT / region_id / f"{name}.json"
+        if not f.exists():
+            continue
+        full = json.loads(f.read_text(encoding="utf-8"))
+        n = 40
+        sliced = {**full, "count": n, "columns": {k: v[:n] for k, v in full["columns"].items()}}
+        for key in ("lon", "lat", "lines"):
+            if key in full:
+                sliced[key] = full[key][:n]
+        decoded = L.decode_layer(sliced)
+        for r in decoded:
+            if "geom" in r:
+                r["geom"] = [list(p) for p in r["geom"]]
+        cases.append({"encoded": sliced, "decoded": decoded})
+    write_json(paths.WEB_FIXTURES / "layer_parity.json", {"cases": cases})
 
 
 if __name__ == "__main__":

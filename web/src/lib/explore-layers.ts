@@ -1,0 +1,220 @@
+/**
+ * Declarative registry of explorer layers. The same table produces the
+ * MapLibre paint expressions and the legend, so the two cannot drift apart.
+ *
+ * Colour semantics follow the design system: blue = documented as step-free /
+ * in good condition, orange = documented barrier or problem, grey = unknown.
+ * Unknown is drawn hollow or dashed so it never reads as either.
+ */
+
+import type { ExpressionSpecification } from "maplibre-gl";
+
+export const C = {
+  good: "#1f5fad",
+  bad: "#b93d0b",
+  unknown: "#8f949b",
+  ink: "#14201c",
+  ink2: "#3a4742",
+  ink3: "#56625d",
+  brand: "#0b4f57",
+  paper: "#ffffff",
+  teal2: "#4f8a8b",
+  ochre: "#9a6a12",
+  brown: "#6e4a2a",
+  violet: "#6b5b95",
+} as const;
+
+export type LayerKey = "coverage" | "paths" | "crossings" | "kerbs" | "barriers" | "places" | "ps" | "psStreets" | "ramps" | "sidewalks" | "pmr";
+
+export interface LegendItem {
+  label: string;
+  color: string;
+  shape: "dot" | "ring" | "line" | "dash" | "hex";
+}
+
+export interface LayerDef {
+  key: LayerKey;
+  file: string; // region file (or "pmr" for the Amsterdam segments)
+  label: string;
+  group: "OpenStreetMap" | "Crowd audits" | "City inventory" | "Municipal survey" | "Analysis";
+  description: string;
+  defaultOn: boolean;
+}
+
+export const LAYERS: LayerDef[] = [
+  { key: "coverage", file: "coverage", label: "Documentation coverage", group: "Analysis", description: "Share of crossings, path length and places that carry accessibility tags in OpenStreetMap, per hexagon (~0.1 km²).", defaultOn: false },
+  { key: "paths", file: "osm_paths", label: "Sidewalks & paths", group: "OpenStreetMap", description: "Pedestrian ways mapped in OpenStreetMap.", defaultOn: true },
+  { key: "crossings", file: "osm_points", label: "Crossings (kerb evidence)", group: "OpenStreetMap", description: "Each crossing combines kerb tags on the crossing, its end nodes, or kerbs within 12 m.", defaultOn: true },
+  { key: "kerbs", file: "osm_points", label: "Kerbs", group: "OpenStreetMap", description: "Individually mapped kerbs.", defaultOn: false },
+  { key: "barriers", file: "osm_points", label: "Barriers & steps", group: "OpenStreetMap", description: "Bollards, gates, turnstiles and other point barriers; steps are shown on the path layer.", defaultOn: false },
+  { key: "places", file: "osm_points", label: "Places (wheelchair tag)", group: "OpenStreetMap", description: "Shops, venues and services with their wheelchair=* tag.", defaultOn: false },
+  { key: "ps", file: "ps_labels", label: "Project Sidewalk labels", group: "Crowd audits", description: "Curb ramps and problems labelled by volunteers in street-level imagery. Disputed labels are hidden.", defaultOn: false },
+  { key: "psStreets", file: "ps_streets", label: "Audited streets", group: "Crowd audits", description: "Streets that Project Sidewalk volunteers have audited at least once.", defaultOn: false },
+  { key: "ramps", file: "ramps", label: "Curb ramps (city)", group: "City inventory", description: "Municipal curb-ramp inventory, including corners recorded without a ramp.", defaultOn: false },
+  { key: "sidewalks", file: "sidewalks", label: "Sidewalk condition (city)", group: "City inventory", description: "Municipal sidewalk inventory: assessed condition, width, surface and cross-slope.", defaultOn: false },
+  { key: "pmr", file: "pmr", label: "PMR measured network", group: "Municipal survey", description: "Amsterdam's reduced-mobility network with measured widths and curb heights, evaluated with AccessMap's default criteria.", defaultOn: false },
+];
+
+export const LAYER_BY_KEY = Object.fromEntries(LAYERS.map((l) => [l.key, l])) as Record<LayerKey, LayerDef>;
+
+// ------------------------------------------------------------------ paths
+
+export type PathColorMode = "kind" | "surface" | "documented";
+
+export const PATH_COLOR_MODES: Array<{ id: PathColorMode; label: string }> = [
+  { id: "kind", label: "Type" },
+  { id: "surface", label: "Surface" },
+  { id: "documented", label: "Width / incline tagged" },
+];
+
+const SURFACE_COLORS: Record<string, string> = {
+  smooth: C.brand,
+  paving_stones: C.teal2,
+  sett_cobble: C.ochre,
+  unpaved: C.brown,
+  other: C.violet,
+};
+
+export function pathColor(mode: PathColorMode): ExpressionSpecification {
+  if (mode === "surface") {
+    return ["match", ["coalesce", ["get", "surface_class"], "none"], ...Object.entries(SURFACE_COLORS).flat(), C.unknown] as unknown as ExpressionSpecification;
+  }
+  if (mode === "documented") {
+    return ["case", ["any", ["!=", ["get", "width_m"], null], ["!=", ["get", "incline_pct"], null]], C.brand, C.unknown];
+  }
+  return ["match", ["get", "kind"], "steps", C.bad, "crossing", C.ink, "sidewalk", C.ink2, C.ink3];
+}
+
+/** Unknown values are dashed (surface mode / documented mode); steps are always dashed. */
+export function pathDashed(mode: PathColorMode): ExpressionSpecification {
+  if (mode === "surface") return ["==", ["get", "surface_class"], null];
+  if (mode === "documented") return ["all", ["==", ["get", "width_m"], null], ["==", ["get", "incline_pct"], null]];
+  return ["==", ["get", "kind"], "steps"];
+}
+
+export function pathLegend(mode: PathColorMode): LegendItem[] {
+  if (mode === "surface")
+    return [
+      { label: "Smooth (asphalt, concrete)", color: C.brand, shape: "line" },
+      { label: "Paving stones / bricks", color: C.teal2, shape: "line" },
+      { label: "Sett / cobblestone", color: C.ochre, shape: "line" },
+      { label: "Unpaved", color: C.brown, shape: "line" },
+      { label: "Other surface", color: C.violet, shape: "line" },
+      { label: "Surface not tagged", color: C.unknown, shape: "dash" },
+    ];
+  if (mode === "documented")
+    return [
+      { label: "Width or incline tagged", color: C.brand, shape: "line" },
+      { label: "Neither tagged", color: C.unknown, shape: "dash" },
+    ];
+  return [
+    { label: "Sidewalk", color: C.ink2, shape: "line" },
+    { label: "Footway / path", color: C.ink3, shape: "line" },
+    { label: "Crossing", color: C.ink, shape: "line" },
+    { label: "Steps", color: C.bad, shape: "dash" },
+  ];
+}
+
+// ------------------------------------------------------------------ points
+
+export const CROSSING_LEGEND: LegendItem[] = [
+  { label: "Step-free kerbs documented", color: C.good, shape: "dot" },
+  { label: "Raised or rolled kerb documented", color: C.bad, shape: "dot" },
+  { label: "Kerb present, type unknown", color: C.unknown, shape: "dot" },
+  { label: "No kerb information", color: C.unknown, shape: "ring" },
+];
+
+export const crossingColor: ExpressionSpecification = [
+  "match", ["get", "kerb_status"], "step_free", C.good, "raised", C.bad, C.unknown,
+];
+
+export const KERB_LEGEND: LegendItem[] = [
+  { label: "Flush / lowered / no kerb", color: C.good, shape: "dot" },
+  { label: "Raised / rolled", color: C.bad, shape: "dot" },
+  { label: "Type unknown", color: C.unknown, shape: "dot" },
+];
+
+export const kerbColor: ExpressionSpecification = [
+  "match", ["get", "kerb"], ["flush", "lowered", "no"], C.good, ["raised", "rolled"], C.bad, C.unknown,
+];
+
+export const PLACE_LEGEND: LegendItem[] = [
+  { label: "wheelchair=yes / designated", color: C.good, shape: "dot" },
+  { label: "wheelchair=limited", color: C.good, shape: "ring" },
+  { label: "wheelchair=no", color: C.bad, shape: "dot" },
+  { label: "Not tagged", color: C.unknown, shape: "ring" },
+];
+
+export const placeColor: ExpressionSpecification = [
+  "match", ["get", "wheelchair"], ["yes", "designated", "limited"], C.good, "no", C.bad, C.unknown,
+];
+
+export const BARRIER_LEGEND: LegendItem[] = [
+  { label: "Point barrier (bollard, gate, …)", color: C.ink, shape: "dot" },
+  { label: "Tagged wheelchair=no", color: C.bad, shape: "dot" },
+];
+
+export const PS_LEGEND: LegendItem[] = [
+  { label: "Curb ramp", color: C.good, shape: "dot" },
+  { label: "Problem (missing ramp, obstacle, surface, no sidewalk)", color: C.bad, shape: "dot" },
+  { label: "Crosswalk / signal / other", color: C.ink3, shape: "ring" },
+  { label: "Not yet validated", color: C.unknown, shape: "ring" },
+];
+
+export const psColor: ExpressionSpecification = [
+  "match", ["get", "label_type"], "CurbRamp", C.good, ["NoCurbRamp", "Obstacle", "SurfaceProblem", "NoSidewalk"], C.bad, C.ink3,
+];
+
+export const RAMP_LEGEND: LegendItem[] = [
+  { label: "Ramp, good / fair condition", color: C.good, shape: "dot" },
+  { label: "Ramp, poor or non-compliant", color: C.bad, shape: "ring" },
+  { label: "No ramp at corner", color: C.bad, shape: "dot" },
+  { label: "Condition not recorded", color: C.unknown, shape: "dot" },
+];
+
+export const rampColor: ExpressionSpecification = [
+  "case",
+  ["==", ["get", "presence"], "missing"], C.bad,
+  ["in", ["get", "condition"], ["literal", ["poor", "very_poor", "non_compliant"]]], C.paper,
+  ["==", ["get", "condition"], null], C.unknown,
+  C.good,
+];
+
+export const SIDEWALK_LEGEND: LegendItem[] = [
+  { label: "Excellent / good", color: C.good, shape: "line" },
+  { label: "Fair", color: C.teal2, shape: "line" },
+  { label: "Poor / very poor", color: C.bad, shape: "line" },
+  { label: "Not assessed", color: C.unknown, shape: "dash" },
+];
+
+export const sidewalkColor: ExpressionSpecification = [
+  "match", ["coalesce", ["get", "condition"], "none"], ["excellent", "good"], C.good, "fair", C.teal2, ["poor", "very_poor"], C.bad, C.unknown,
+];
+
+export const PMR_LEGEND: LegendItem[] = [
+  { label: "Meets default criteria", color: C.good, shape: "line" },
+  { label: "Fails default criteria", color: C.bad, shape: "line" },
+  { label: "Insufficient data", color: C.unknown, shape: "dash" },
+];
+
+// ------------------------------------------------------------------ coverage
+
+export const COVERAGE_STOPS: Array<[number, string]> = [
+  [0, "#efe9db"],
+  [0.25, "#cfe0dc"],
+  [0.5, "#93bfba"],
+  [0.75, "#4a9192"],
+  [1, "#0b4f57"],
+];
+
+export const coverageFill: ExpressionSpecification = [
+  "case",
+  ["==", ["get", "osm_index"], null],
+  "rgba(0,0,0,0)",
+  ["interpolate", ["linear"], ["get", "osm_index"], ...COVERAGE_STOPS.flat()] as ExpressionSpecification,
+];
+
+export const COVERAGE_LEGEND: LegendItem[] = [
+  ...COVERAGE_STOPS.filter((_, i) => i % 2 === 0).map(([v, color]) => ({ label: `${Math.round(v * 100)}% documented`, color, shape: "hex" as const })),
+  { label: "Nothing to document", color: C.unknown, shape: "ring" },
+];

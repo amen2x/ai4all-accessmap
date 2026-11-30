@@ -19,27 +19,34 @@ export function SiteFooter() {
           <p className="font-bold text-ink">Data</p>
           <ul className="space-y-1">
             <li>
-              Amsterdam network: Amsterdam Intelligence,{" "}
+              ©{" "}
+              <a className="underline underline-offset-2" href="https://www.openstreetmap.org/copyright">
+                OpenStreetMap
+              </a>{" "}
+              contributors (ODbL)
+            </li>
+            <li>Project Sidewalk, University of Washington (CC0)</li>
+            <li>City of Seattle SDOT · DC GIS (CC BY 4.0)</li>
+            <li>
+              Amsterdam PMR network: Amsterdam Intelligence,{" "}
               <a className="underline underline-offset-2" href="https://creativecommons.org/licenses/by-nc-sa/4.0/">
                 CC BY-NC-SA 4.0
               </a>
             </li>
             <li>US addresses: CrowdFlower Data for Everyone (CC0)</li>
-            <li>
-              Basemap ©{" "}
-              <a className="underline underline-offset-2" href="https://www.openstreetmap.org/copyright">
-                OpenStreetMap
-              </a>{" "}
-              contributors
-            </li>
           </ul>
         </div>
         <div className="space-y-2">
           <p className="font-bold text-ink">Project</p>
           <ul className="space-y-1">
             <li>
-              <Link className="underline underline-offset-2" href="/research">
-                Methods &amp; results
+              <Link className="underline underline-offset-2" href="/methodology">
+                Methodology &amp; findings
+              </Link>
+            </li>
+            <li>
+              <Link className="underline underline-offset-2" href="/methodology#archive">
+                Research archive (v1)
               </Link>
             </li>
             <li>

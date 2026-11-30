@@ -1,175 +1,160 @@
 import Image from "next/image";
 import Link from "next/link";
 
-import { StatusIcon, fmtInt, fmtPct } from "@/components/ui";
+import { fmtInt } from "@/components/ui";
 
-import research from "../../public/data/research.json";
-import summary from "../../public/data/summary.json";
+import index from "../../public/data/regions/index.json";
 
-const TOOLS = [
+type Region = (typeof index.regions)[number];
+const kerbShare = (r: Region) => r.coverage.crossings_kerb / Math.max(1, r.coverage.crossings);
+const pct = (x: number) => `${Math.round(x * 100)}%`;
+
+const SOURCE_SHORT: Record<string, string> = {
+  osm: "OpenStreetMap",
+  project_sidewalk: "Project Sidewalk audits",
+  sdot: "Seattle city inventory",
+  dcgis: "DC city inventory",
+  pmr: "Amsterdam municipal survey",
+};
+
+const QUESTIONS = [
   {
-    href: "/amsterdam",
-    title: "Explore Amsterdam's sidewalk network",
-    body: "Every measured segment in two districts on one map. Change the width and curb thresholds and watch 72,000 segments re-evaluate instantly; click any segment to see exactly why it passes, fails or lacks data.",
-    data: `${fmtInt(summary.amsterdam.segments)} segments · City of Amsterdam`,
+    q: "Is there a curb ramp at this corner?",
+    a: "Crossings combine every kerb record nearby: kerb tags in OpenStreetMap, the city's own ramp inventory, and volunteers' labels from street-level imagery. Each answer names its source, and says when no source knows.",
   },
   {
-    href: "/check",
-    title: "Check a single segment",
-    body: "Enter a width category, crossing and curb height. See the criteria result, how often that profile occurs in the real data, and where the original machine-learning model agrees or quietly disagrees.",
-    data: "Transparent rule + legacy model, side by side",
+    q: "What could get in the way around here?",
+    a: "Search an address or drop a circle on the map to list documented steps, barriers, raised kerbs, missing ramps and reported surface problems within 150–800 m, next to how much of the area is documented at all.",
   },
   {
-    href: "/addresses",
-    title: "Search crowd-labelled US addresses",
-    body: "Typo-tolerant search over addresses that crowd workers judged from street photos. It tells you when an address is not in the data, instead of returning the nearest string.",
-    data: `${fmtInt(summary.us.labelled)} addresses · CrowdFlower Data for Everyone`,
+    q: "How much does the map actually know?",
+    a: "Coverage maps show, per hexagon, how much of the mapped infrastructure carries accessibility details. Gaps are shown as gaps, never as inaccessible or accessible.",
   },
-] as const;
+];
 
 export default function Home() {
-  const v2 = summary.amsterdam.presets.accessmap_v2.status;
-  const total = summary.amsterdam.segments;
-  const h2 = research.housing.H2.results;
-  const P1 = research.pmr.P1;
+  const regions = index.regions;
+  const totalCrossings = regions.reduce((s, r) => s + r.coverage.crossings, 0);
+  const totalLabels = regions.reduce((s, r) => s + (r.coverage.ps_labels ?? 0), 0);
+  const totalRamps = regions.reduce((s, r) => s + (r.coverage.inv_ramps ?? 0), 0);
+  const lowest = [...regions].sort((a, b) => kerbShare(a) - kerbShare(b))[0];
+  const highest = [...regions].sort((a, b) => kerbShare(b) - kerbShare(a))[0];
 
   return (
     <>
       <section className="border-b border-rule">
-        <div className="mx-auto grid max-w-[1280px] items-center gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[1.05fr_1fr] lg:py-16">
+        <div className="mx-auto grid max-w-[1280px] items-center gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[1fr_1.1fr] lg:py-16">
           <div className="space-y-6">
-            <p className="eyebrow">Sidewalk accessibility · open data · tested claims</p>
-            <h1 className="text-4xl font-bold leading-[1.08] tracking-tight text-ink sm:text-5xl lg:text-[3.4rem]">
-              What sidewalk data can tell you about accessibility, and what it can&apos;t.
+            <p className="eyebrow">Open accessibility data · cross-checked · unknowns shown</p>
+            <h1 className="text-4xl font-bold leading-[1.08] tracking-tight text-ink sm:text-5xl lg:text-[3.3rem]">
+              Know what&apos;s documented about a sidewalk before you go.
             </h1>
             <p className="prose-am text-lg">
-              AccessMap turns two public datasets into tools anyone can explore: measured sidewalks in Amsterdam and
-              crowd-judged addresses in the US. Every assumption is visible, every threshold is adjustable, and every model
-              is tested against a baseline. When the data cannot answer a question, AccessMap says so.
+              AccessMap brings curb ramps, crossings, surfaces, barriers and reported problems from open maps, city records and crowd audits onto one
+              map, and checks the sources against each other. Every value says where it came from. Where nobody has recorded anything, AccessMap says
+              so instead of guessing.
             </p>
             <div className="flex flex-wrap gap-3">
-              <Link href="/amsterdam" className="rounded-md bg-ink px-5 py-3 font-bold text-white hover:bg-brand-strong">
-                Open the Amsterdam map
+              <Link href="/explore" className="rounded-md bg-ink px-5 py-3 font-bold text-white hover:bg-brand-strong">
+                Open the explorer
               </Link>
-              <Link
-                href="/research"
-                className="rounded-md border-2 border-ink px-5 py-3 font-bold text-ink hover:bg-surface"
-              >
-                Read the findings
+              <Link href="/coverage" className="rounded-md border-2 border-ink px-5 py-3 font-bold text-ink hover:bg-surface">
+                See what&apos;s missing
               </Link>
             </div>
+            <dl className="grid max-w-lg grid-cols-3 gap-4 border-t border-rule pt-5">
+              <div>
+                <dt className="text-xs text-ink-3">Crossings mapped</dt>
+                <dd className="text-2xl font-bold tabular-nums">{fmtInt(totalCrossings)}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-ink-3">Crowd-audit labels</dt>
+                <dd className="text-2xl font-bold tabular-nums">{fmtInt(totalLabels)}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-ink-3">City curb-ramp records</dt>
+                <dd className="text-2xl font-bold tabular-nums">{fmtInt(totalRamps)}</dd>
+              </div>
+            </dl>
           </div>
-
-          <figure className="space-y-3">
-            <div className="relative overflow-hidden rounded-lg border border-rule bg-surface">
+          <figure className="space-y-2">
+            <div className="overflow-hidden rounded-lg border border-rule bg-surface">
               <Image
-                src="/images/nieuwmarkt-v2.png"
-                alt={`Map of the ${fmtInt(summary.amsterdam.by_district.nieuwmarkt)} sidewalk segments in Nieuwmarkt-Lastage, Amsterdam, coloured by the AccessMap criteria: most sidewalks in blue (meet the criteria), orange stretches and crossings that fail on width or curb height, and a few dashed grey crossings with no curb data.`}
-                width={1200}
-                height={1200}
+                src="/images/explore-seattle.jpg"
+                alt="AccessMap explorer in Seattle's Capitol Hill: crossings coloured by kerb evidence (blue step-free, orange raised kerb, hollow grey no information), with an area summary panel listing crossings, steps and barriers within 300 metres."
+                width={1600}
+                height={944}
                 priority
                 className="h-auto w-full"
               />
             </div>
-            <figcaption className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-2">
-              <span className="font-bold text-ink">Nieuwmarkt-Lastage, every segment.</span>
-              <span className="inline-flex items-center gap-1.5">
-                <StatusIcon status="meets" className="h-4 w-4 text-meets" /> {fmtPct((v2.meets ?? 0) / total, 0)} meet
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <StatusIcon status="fails" className="h-4 w-4 text-fails" /> {fmtPct((v2.fails ?? 0) / total, 0)} fail
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <StatusIcon status="unknown" className="h-4 w-4 text-unknown" /> {fmtPct((v2.unknown ?? 0) / total, 1)}{" "}
-                insufficient data
-              </span>
-              <span className="text-ink-3">(both districts, v2 criteria)</span>
-            </figcaption>
+            <figcaption className="text-sm text-ink-3">Capitol Hill, Seattle: kerb evidence at every mapped crossing, and an area summary.</figcaption>
           </figure>
         </div>
       </section>
 
-      <section aria-labelledby="tools-h" className="mx-auto w-full max-w-[1280px] px-4 py-14 sm:px-6">
-        <h2 id="tools-h" className="eyebrow">
-          Three ways in
-        </h2>
-        <ol className="mt-6 divide-y divide-rule border-y border-rule">
-          {TOOLS.map((t, i) => (
-            <li key={t.href}>
-              <Link
-                href={t.href}
-                className="group grid gap-3 py-7 md:grid-cols-[4rem_1fr_16rem] md:items-baseline md:gap-8"
-              >
-                <span className="font-mono text-2xl text-ink-3" aria-hidden="true">
-                  0{i + 1}
-                </span>
-                <span className="space-y-2">
-                  <span className="block text-xl font-bold text-ink group-hover:text-brand group-hover:underline group-hover:underline-offset-4">
-                    {t.title}
-                  </span>
-                  <span className="block max-w-[62ch] leading-relaxed text-ink-2">{t.body}</span>
-                </span>
-                <span className="text-sm text-ink-3">{t.data}</span>
-              </Link>
-            </li>
+      <section className="mx-auto max-w-[1280px] px-4 py-12 sm:px-6">
+        <h2 className="text-2xl font-bold tracking-tight">Questions AccessMap helps answer</h2>
+        <div className="mt-6 grid gap-6 md:grid-cols-3">
+          {QUESTIONS.map((x) => (
+            <div key={x.q} className="space-y-2 border-t-2 border-ink pt-4">
+              <h3 className="text-lg font-bold">{x.q}</h3>
+              <p className="text-ink-2">{x.a}</p>
+            </div>
           ))}
-        </ol>
-      </section>
-
-      <section aria-labelledby="found-h" className="border-y border-rule bg-surface">
-        <div className="mx-auto max-w-[1280px] space-y-8 px-4 py-14 sm:px-6">
-          <div className="max-w-3xl space-y-2">
-            <p className="eyebrow">Re-examined in version 2</p>
-            <h2 id="found-h" className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-              The original team&apos;s honest conclusions hold up, and go further
-            </h2>
-          </div>
-          <div className="grid gap-8 md:grid-cols-3">
-            <article className="space-y-2">
-              <h3 className="font-bold text-ink">“100% accuracy” was a rule, re-learned</h3>
-              <p className="leading-relaxed text-ink-2">
-                A two-split decision tree matches the Amsterdam Random Forest ({(P1.depth2_tree_accuracy * 100).toFixed(2)}%).
-                Without width and curb measurements, nothing else predicts the label.
-              </p>
-            </article>
-            <article className="space-y-2">
-              <h3 className="font-bold text-ink">US labels follow geography</h3>
-              <p className="leading-relaxed text-ink-2">
-                Location alone reaches ROC-AUC {h2.random_5fold.location_knn.roc_auc.mean.toFixed(2)} on random splits, and{" "}
-                {h2.grouped_by_state_5fold.location_knn.roc_auc.mean.toFixed(2)} (chance) when whole states are held out.
-                AccessMap reports the crowd label; it does not predict it.
-              </p>
-            </article>
-            <article className="space-y-2">
-              <h3 className="font-bold text-ink">Unknown is not the same as accessible</h3>
-              <p className="leading-relaxed text-ink-2">
-                {fmtInt((v2.unknown ?? 0) - (summary.amsterdam.presets.accessmap_v1.status.unknown ?? 0))} crossings with no
-                recorded curb height used to count as accessible. They are now shown as insufficient data.
-              </p>
-            </article>
-          </div>
-          <Link href="/research" className="inline-block font-bold text-brand underline underline-offset-4">
-            Methods, results and limitations →
-          </Link>
         </div>
       </section>
 
-      <section aria-labelledby="built-h" className="mx-auto w-full max-w-[1280px] px-4 py-14 sm:px-6">
-        <div className="grid gap-8 md:grid-cols-[1fr_1.4fr]">
-          <h2 id="built-h" className="text-2xl font-bold tracking-tight text-ink">
-            Built to be checked
-          </h2>
-          <div className="prose-am space-y-3">
-            <p>
-              A Python pipeline downloads the raw data, verifies checksums, and exports compact artifacts. The site runs
-              the criteria, search and even the original Random Forest in your browser. Each browser implementation is
-              tested against the Python reference on shared fixtures, so the map and the research always agree.
-            </p>
-            <p>
-              No accounts, no tracking, no server-side model. AccessMap describes data; it is not a navigation aid and
-              does not certify that any place is accessible.
+      <section className="border-y border-rule bg-surface">
+        <div className="mx-auto max-w-[1280px] px-4 py-12 sm:px-6">
+          <div className="flex flex-wrap items-end gap-4">
+            <h2 className="text-2xl font-bold tracking-tight">Regions</h2>
+            <p className="text-ink-3">
+              Small areas where several independent sources overlap, so they can be checked against each other.
             </p>
           </div>
+          <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {regions.map((r) => (
+              <li key={r.id}>
+                <Link href={`/explore?region=${r.id}`} className="block h-full rounded-lg border border-rule bg-paper p-4 hover:border-brand">
+                  <span className="block text-lg font-bold">{r.city}</span>
+                  <span className="block text-sm text-ink-3">{r.name}</span>
+                  <span className="mt-3 block text-3xl font-bold tabular-nums text-brand">{pct(kerbShare(r))}</span>
+                  <span className="block text-xs text-ink-3">of {fmtInt(r.coverage.crossings)} crossings have kerb information in OpenStreetMap</span>
+                  <span className="mt-3 block text-xs text-ink-2">{r.sources.map((s) => SOURCE_SHORT[s] ?? s).join(" · ")}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-5 max-w-3xl text-sm text-ink-2">
+            Documentation varies enormously: {pct(kerbShare(highest))} of crossings in {highest.city} {highest.name} carry kerb information, against{" "}
+            {pct(kerbShare(lowest))} in {lowest.city} {lowest.name}. A map that hides this gap would present guesses as facts.
+          </p>
+        </div>
+      </section>
+
+      <section className="mx-auto grid max-w-[1280px] gap-8 px-4 py-12 sm:px-6 md:grid-cols-2">
+        <div className="space-y-3">
+          <h2 className="text-2xl font-bold tracking-tight">How it works</h2>
+          <p className="text-ink-2">
+            A Python pipeline pulls each source through its public API, normalises it into one schema with an explicit evidence type (documented,
+            measured, city record, crowd audit, derived, estimated) and builds compact map layers and a coverage grid. Sources stay in separate files
+            under their own licences. The web app runs entirely in the browser: search, area analysis and comparison need no server.
+          </p>
+          <Link href="/methodology" className="inline-block font-bold text-brand underline underline-offset-2">
+            Methodology, data sources and experiments
+          </Link>
+        </div>
+        <div className="space-y-3">
+          <h2 className="text-2xl font-bold tracking-tight">Where it started</h2>
+          <p className="text-ink-2">
+            AccessMap began as an AI4ALL Ignite research project (Group 13A, Summer 2026) on two datasets: Amsterdam&apos;s measured sidewalk network
+            and crowd-labelled US addresses. Version 2 re-tested those results and found that the models mostly re-learned labelling rules and geography,
+            which motivated this multi-source approach. The original tools remain available.
+          </p>
+          <Link href="/methodology#archive" className="inline-block font-bold text-brand underline underline-offset-2">
+            Research archive
+          </Link>
         </div>
       </section>
     </>

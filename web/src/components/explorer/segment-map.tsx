@@ -28,7 +28,7 @@ const lineWidth = (scale = 1): ExpressionSpecification => [
   3.6 * scale,
 ];
 
-function buildGeoJson(store: SegmentStore): GeoJSON.FeatureCollection {
+export function buildGeoJson(store: SegmentStore): GeoJSON.FeatureCollection {
   const pathIndex = new Map(store.meta.path_types.map((p, i) => [p, i]));
   return {
     type: "FeatureCollection",

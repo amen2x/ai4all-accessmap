@@ -59,7 +59,7 @@ export interface StackPart {
   key: string;
   label: string;
   value: number;
-  tone: "meets" | "fails" | "unknown";
+  tone: "meets" | "fails" | "unknown" | "brand" | "muted";
 }
 
 /** 100% stacked bar with a legend that repeats every value as text. */

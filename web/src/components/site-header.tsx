@@ -4,10 +4,9 @@ import { LogoMark } from "./logo";
 import { NavLinks } from "./nav-links";
 
 export const NAV = [
-  { href: "/amsterdam", label: "Amsterdam explorer" },
-  { href: "/check", label: "Check a segment" },
-  { href: "/addresses", label: "US addresses" },
-  { href: "/research", label: "Research" },
+  { href: "/explore", label: "Explore" },
+  { href: "/coverage", label: "Data coverage" },
+  { href: "/methodology", label: "Methodology" },
   { href: "/about", label: "About" },
 ] as const;
 
