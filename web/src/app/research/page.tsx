@@ -38,6 +38,7 @@ export default function ResearchPage() {
   const H2 = research.housing.H2;
   const R1 = research.retrieval.R1;
   const R2 = research.retrieval.R2;
+  const CI = research.ci;
   const p2r = P2.results as Record<string, Record<string, CvResult>>;
   const h2r = H2.results as Record<string, Record<string, CvResult>>;
   const p3r = P3.results as Record<string, Record<string, CvResult>>;
@@ -321,6 +322,42 @@ export default function ResearchPage() {
               that shortcut, and every method falls to chance. ModernBERT similarity behaves like a blurrier map, because
               similar address text mostly means the same street or city.
             </Callout>
+            <div tabIndex={0} role="region" aria-label="Scrollable table" className="overflow-x-auto rounded-lg border border-rule bg-surface">
+              <table className="w-full min-w-[560px] text-sm">
+                <caption className="px-4 pt-3 text-left font-bold text-ink">
+                  95% bootstrap confidence intervals for mean per-fold ROC-AUC
+                </caption>
+                <thead className="text-left text-ink-3">
+                  <tr>
+                    <th scope="col" className="px-4 py-2 font-bold">Comparison</th>
+                    <th scope="col" className="px-4 py-2 text-right font-bold">Random folds</th>
+                    <th scope="col" className="px-4 py-2 text-right font-bold">Held-out regions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-rule font-mono tabular">
+                  {(
+                    [
+                      ["Location kNN (US)", CI.housing.location_knn.random_5fold, CI.housing.location_knn.grouped_by_state_5fold],
+                      ["ModernBERT kNN (US)", CI.housing.modernbert_knn.random_5fold, CI.housing.modernbert_knn.grouped_by_state_5fold],
+                      ["Context model, measured sidewalks (Amsterdam P3)", null, CI.pmr.measured_sidewalks_spatial_blocks],
+                    ] as const
+                  ).map(([label, a, b]) => (
+                    <tr key={label}>
+                      <th scope="row" className="px-4 py-2 text-left font-sans font-bold text-ink">{label}</th>
+                      <td className="px-4 py-2 text-right">{a ? `${a.auc.toFixed(3)} [${a.ci_low.toFixed(3)}, ${a.ci_high.toFixed(3)}]` : "—"}</td>
+                      <td className="px-4 py-2 text-right">
+                        {b.auc.toFixed(3)} [{b.ci_low.toFixed(3)}, {b.ci_high.toFixed(3)}]
+                        {b.ci_low <= 0.5 && b.ci_high >= 0.5 && <span className="ml-1 font-sans text-xs text-ink-3">includes 0.5</span>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="px-4 pb-3 text-xs text-ink-3">
+                {CI.method} Held-out regions: whole US states, or 250 m blocks in Amsterdam. Every random-split interval excludes
+                chance; every held-out interval includes it.
+              </p>
+            </div>
             <p className="text-sm text-ink-3">
               Balanced accuracy at a 0.5 threshold is ≈ 0.50 for every model in both settings, because predicted risks rarely
               exceed 0.5 with a {fmtPct(H2.prevalence, 0)} minority class; ROC-AUC is the more informative comparison.
@@ -435,7 +472,7 @@ export default function ResearchPage() {
               <li>The Amsterdam network covers two districts and is not fully connected (dataset notes), so it cannot support route planning. AccessMap does not offer routing.</li>
               <li>US labels are subjective judgements from single photos, taken at unknown dates, for a non-random sample of addresses.</li>
               <li>Retrieval benchmarks use synthetic query perturbations; real user queries may be harder.</li>
-              <li>Cross-validation spreads are fold-to-fold standard deviations, not confidence intervals; folds share data.</li>
+              <li>Headline comparisons carry 95% bootstrap intervals; other ± figures are fold-to-fold standard deviations, not confidence intervals.</li>
             </ul>
           </section>
 
@@ -451,6 +488,7 @@ export default function ResearchPage() {
 python -m pipeline.fetch_data        # Amsterdam GeoPackage (sha256-verified)
 python -m pipeline.build_web_data    # artifacts for this site + parity fixtures
 python -m pipeline.run_experiments   # P1–P3, H1–H2, R1–R2
+python -m pipeline.bootstrap_ci      # 95% CIs for the headline AUCs
 pytest && (cd web && npm test)       # Python and TypeScript checks`}</pre>
             <p className="text-sm text-ink-2">
               Full tables:{" "}

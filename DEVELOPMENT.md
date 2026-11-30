@@ -17,6 +17,8 @@ pip install -e ".[semantic]"           # optional: ModernBERT + FAISS for R1 exp
 python -m pipeline.fetch_data          # data/raw/accessibility_dataset.gpkg (sha256-checked)
 python -m pipeline.build_web_data      # web/public/data/** + web/src/lib/__fixtures__/**
 python -m pipeline.run_experiments     # ~15 min on CPU; --no-semantic skips ModernBERT (much faster)
+                                       # (re-run bootstrap_ci afterwards: it merges into research.json)
+python -m pipeline.bootstrap_ci        # ~7 min; 95% CIs, merged into research.json
 python -m pipeline.render_preview      # web/public/images/nieuwmarkt-v2.png
 
 pytest                                  # tests needing the raw GeoPackage skip if it is absent

@@ -28,7 +28,8 @@ Prioritised from the v2 audit (Nov 2026). ✅ done · 🔄 in progress · ⏳ pl
 - ✅ Explorer: change-vs-v1 view (segments whose status changes)
 - ⏳ Explorer: generalise to comparing any two criteria sets
 - ⏳ Data-quality layer for crossings by source (curb data vs OSM vs Project Sidewalk)
-- ⏳ Research: calibration plots for the context models; bootstrap CIs instead of fold SDs
+- ✅ Research: fold-wise bootstrap 95% CIs for the headline AUC comparisons
+- ⏳ Research: calibration plots for the context models
 - ⏳ Move address-index construction to a Web Worker if low-end devices show jank
 - 💤 Optional FastAPI service for free-text semantic search. Deferred: R1 shows no accuracy
   gain for lookup, and it would need paid or container hosting.

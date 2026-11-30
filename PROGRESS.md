@@ -21,7 +21,8 @@ _Last updated: 2026-11-29 · branch `feature/accessmap-v2`_
 | Web app (explorer, checker, search, research, about) | `9cb669c` |
 | Docs, e2e tests, CI, accessibility fixes | `61748e3` (pushed) |
 | Change-vs-v1 map mode, sidewalk-area context | `4df7371` |
-| README screenshots, docs refresh | latest commit |
+| README screenshots, docs refresh | `4be2313` (pushed, CI green) |
+| Bootstrap confidence intervals | latest commit |
 
 ## Important technical decisions
 - **Static-first.** No inference server. The criteria, search and legacy forest run in the
@@ -40,6 +41,11 @@ _Last updated: 2026-11-29 · branch `feature/accessmap-v2`_
 - H1 reproduced exactly; H2 location-kNN AUC 0.675 → 0.502 under state holdout.
 - R1: lexical methods saturate; ModernBERT 10–30× slower with no gain. R1b: house-number
   check → 0% false accepts on synthetic out-of-corpus queries (vs ~49%).
+- 95% bootstrap CIs (`pipeline.bootstrap_ci`, fold-wise): random splits exclude 0.5
+  (location 0.675 [0.656, 0.693]); every held-out interval includes it (location
+  0.502 [0.472, 0.535], ModernBERT 0.518 [0.498, 0.540], P3 0.502 [0.493, 0.512]).
+  Pooled out-of-fold AUC is misleading under spatial folds (P3 pooled 0.437) and is kept
+  only as a diagnostic.
 
 ## Known issues
 - Vitest must run from an upper-case drive path on Windows (see DEVELOPMENT.md).
@@ -61,6 +67,6 @@ acceptable behind the loading skeleton, so no Web Worker yet.
 ## Next steps (highest value first)
 1. With owner approval: Vercel preview deployment of `web/` (root directory `web`).
 2. Lighthouse audit on a real deployment (performance/accessibility), then fix findings.
-3. Research depth: bootstrap confidence intervals and calibration plots for P2/H2.
+3. Research depth: calibration plots for the P2 context models.
 4. Explorer: a "compare any two criteria sets" mode (generalise the v1 change view).
 5. Profile on a low-end Android device; move index building to a Web Worker if needed.
