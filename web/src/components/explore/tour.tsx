@@ -1,0 +1,183 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, type ReactNode } from "react";
+
+import type { AreaAnalysis } from "@/lib/analysis";
+import type { LayerKey } from "@/lib/explore-layers";
+import type { ExploreState } from "@/lib/explore-state";
+import type { RegionMeta } from "@/lib/regions";
+
+import findings from "../../../public/data/findings.json";
+
+/**
+ * A short, user-paced guided tour through real places. Every number shown is
+ * computed live from the loaded region data or read from generated files.
+ */
+export interface TourContext {
+  region: RegionMeta | null;
+  analysis: AreaAnalysis | null;
+}
+
+export interface TourStep {
+  title: string;
+  patch: Partial<ExploreState>;
+  camera: { center: [number, number]; zoom?: number; bounds?: [[number, number], [number, number]] };
+  body: (ctx: TourContext) => ReactNode;
+}
+
+const SEA = "seattle-capitol-hill";
+const SCC: [number, number] = [-122.32172, 47.61616];
+const L = (...k: LayerKey[]) => k;
+
+type Pair = { id: string; kappa: number | null };
+const seaPairs = ((findings.x1 as Record<string, { pairs?: Pair[] }>)[SEA]?.pairs ?? []) as Pair[];
+const kappa = (id: string) => seaPairs.find((p) => p.id === id)?.kappa ?? null;
+const agreeWord = (k: number | null) => (k === null ? "–" : k >= 0.6 ? "agree well" : k >= 0.4 ? "agree moderately" : k >= 0.2 ? "agree only fairly" : "barely agree");
+
+const n = (x: number | undefined) => (x ?? 0).toLocaleString("en-US");
+
+export const TOUR: TourStep[] = [
+  {
+    title: "A street map, plus what is actually known",
+    patch: { region: SEA, layers: L("paths", "crossings"), at: null, vs: null, sel: null, dest: null },
+    camera: { center: [-122.3205, 47.6155], zoom: 15.8 },
+    body: ({ region }) => {
+      const k = (region?.counts.osm.crossing_kerb_status ?? {}) as Record<string, number>;
+      return (
+        <>
+          This is Capitol Hill in Seattle. Every dot is a pedestrian crossing. <strong className="text-meets">Blue</strong>: the kerbs are documented
+          as step-free. <strong className="text-fails">Orange</strong>: a raised kerb is documented. <strong>Hollow</strong>: nobody has recorded
+          it. Here that is {n(k.undocumented)} of {n((k.step_free ?? 0) + (k.raised ?? 0) + (k.undocumented ?? 0) + (k.kerb_type_unknown ?? 0))}{" "}
+          crossings.
+        </>
+      );
+    },
+  },
+  {
+    title: "The last 300 metres to a college",
+    patch: { region: SEA, layers: L("paths", "crossings", "barriers"), at: SCC, radius: 300, vs: null, sel: null, dest: "seattle-central-college" },
+    camera: { center: SCC, zoom: 16.2 },
+    body: ({ analysis: a }) =>
+      a ? (
+        <>
+          Within 300 m of Seattle Central College: {n(a.crossings.total)} crossings, of which {n(a.crossings.kerbStatus.step_free)} are documented
+          step-free, {n(a.crossings.kerbStatus.raised)} have a raised kerb and{" "}
+          {n((a.crossings.kerbStatus.undocumented ?? 0) + (a.crossings.kerbStatus.kerb_type_unknown ?? 0))} are unknown. {n(a.steps.count)} stairways (OSM step
+          segments) are mapped. The panel lists the nearest documented barriers.
+        </>
+      ) : (
+        <>Loading the area around Seattle Central College…</>
+      ),
+  },
+  {
+    title: "Three sources, one corner",
+    patch: { region: SEA, layers: L("paths", "crossings", "ps", "ramps"), at: null, sel: null, dest: null },
+    camera: { center: [-122.3209, 47.6152], zoom: 17.6 },
+    body: () => (
+      <>
+        Volunteer mappers (dots), people labelling street photos (Project Sidewalk) and the city&apos;s own ramp inventory all describe these
+        corners. Matched corner by corner, OpenStreetMap and Project Sidewalk {agreeWord(kappa("osm_vs_ps"))}; the city inventory and OpenStreetMap{" "}
+        {agreeWord(kappa("inventory_vs_osm"))}. That is why AccessMap shows each source separately, with its date.
+      </>
+    ),
+  },
+  {
+    title: "Mapping the unknown",
+    patch: { region: SEA, layers: L("coverage"), at: null, sel: null, dest: null },
+    camera: { center: [-122.3175, 47.6175], zoom: 14.2 },
+    body: ({ region }) => (
+      <>
+        Each hexagon shows how much of its crossings, paths and places carry accessibility details. Pale hexagons are where a survey would teach us
+        the most. In this neighbourhood, {n(region?.coverage.cells_without_kerb_info as number)} of {n(region?.coverage.cells_with_crossings as number)}{" "}
+        hexagons with crossings have no kerb information at all.
+      </>
+    ),
+  },
+  {
+    title: "Same destination, different journey",
+    patch: { region: SEA, layers: L("paths", "crossings"), at: null, sel: null, dest: null },
+    camera: { center: [-122.3205, 47.6125], zoom: 15 },
+    body: () => (
+      <>
+        The shortest walk, the gentlest climb and a route without steps can be three different paths, and some routes only exist if you trust
+        unknown kerbs.{" "}
+        <Link href="/journey" className="font-bold text-brand underline underline-offset-2">
+          Compare journeys on real sidewalks
+        </Link>
+        .
+      </>
+    ),
+  },
+  {
+    title: "Your turn",
+    patch: { layers: L("paths", "crossings"), at: null, sel: null, dest: null },
+    camera: { center: [-122.3205, 47.6155], zoom: 15 },
+    body: () => (
+      <>
+        Search a street or place, click anything on the map for details, or drop an area to analyse. Outside the four curated neighbourhoods,
+        search any city and load what OpenStreetMap documents there.
+      </>
+    ),
+  },
+];
+
+export function TourCard({
+  step,
+  ctx,
+  onStep,
+  onExit,
+}: {
+  step: number;
+  ctx: TourContext;
+  onStep: (i: number) => void;
+  onExit: () => void;
+}) {
+  const s = TOUR[step];
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    heading.current?.focus({ preventScroll: true });
+  }, [step]);
+  if (!s) return null;
+  const last = step === TOUR.length - 1;
+  return (
+    <section
+      aria-label="Guided tour"
+      className="absolute inset-x-2 bottom-2 z-20 rounded-xl border border-ink/10 bg-surface/97 p-4 shadow-[0_12px_40px_-12px_rgba(20,32,28,0.45)] backdrop-blur sm:inset-x-auto sm:bottom-8 sm:left-4 sm:w-[25rem]"
+    >
+      <div className="flex items-center gap-2 text-xs text-ink-3">
+        <span className="font-bold tracking-wide text-brand uppercase">Tour</span>
+        <span aria-hidden="true" className="flex gap-1">
+          {TOUR.map((_, i) => (
+            <span key={i} className={`h-1.5 rounded-full transition-all ${i === step ? "w-5 bg-brand" : "w-1.5 bg-rule-strong"}`} />
+          ))}
+        </span>
+        <span className="sr-only">
+          Step {step + 1} of {TOUR.length}
+        </span>
+        <button type="button" onClick={onExit} className="ml-auto rounded px-2 py-1 hover:bg-sunken">
+          Exit tour
+        </button>
+      </div>
+      <h2 ref={heading} tabIndex={-1} className="mt-2 text-lg leading-snug font-bold outline-none">
+        {s.title}
+      </h2>
+      <p className="mt-1.5 text-[0.95rem] leading-relaxed text-ink-2" aria-live="polite">
+        {s.body(ctx)}
+      </p>
+      <div className="mt-3 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => onStep(step - 1)}
+          disabled={step === 0}
+          className="rounded-full border border-rule-strong px-4 py-2 text-sm font-bold disabled:opacity-40"
+        >
+          Back
+        </button>
+        <button type="button" onClick={() => (last ? onExit() : onStep(step + 1))} className="ml-auto rounded-full bg-ink px-5 py-2 text-sm font-bold text-white hover:bg-brand-strong">
+          {last ? "Start exploring" : "Next"}
+        </button>
+      </div>
+    </section>
+  );
+}

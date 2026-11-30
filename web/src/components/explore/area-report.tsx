@@ -64,7 +64,7 @@ export function AreaReport({ a, title, onFocus }: { a: AreaAnalysis; title: stri
       </div>
 
       <div className="grid grid-cols-2 gap-2">
-        <Fact value={fmtInt(a.steps.count)} label={`steps mapped${a.steps.count ? `, ${fmtInt(stepsNoRamp)} without a documented ramp` : ""}`} tone={stepsNoRamp > 0 ? "bad" : "neutral"} />
+        <Fact value={fmtInt(a.steps.count)} label={`stairways mapped${a.steps.count ? `, ${fmtInt(stepsNoRamp)} without a documented ramp` : ""}`} tone={stepsNoRamp > 0 ? "bad" : "neutral"} />
         <Fact value={fmtInt(a.barriers.count)} label="point barriers (bollards, gates…)" />
         <Fact value={km(a.paths.totalM)} label="sidewalks & paths mapped" />
         <Fact value={`${fmtInt(n(a.places.wheelchair, "yes", "designated"))} / ${fmtInt(a.places.count)}`} label="named places tagged wheelchair=yes" tone="good" />

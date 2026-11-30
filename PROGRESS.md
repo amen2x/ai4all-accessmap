@@ -14,8 +14,9 @@ remain available as a research archive.
 |---|---|
 | Data platform | `pipeline.build_regions` fetches OSM (Overpass), Project Sidewalk, SDOT and DC GIS for 4 curated regions (Amsterdam ×2, Seattle, Washington DC), normalises them into one schema with evidence types, and writes one layer file per source per region plus H3 coverage and a gazetteer. Runs in ~40 s from cache. |
 | Experiments | `pipeline.run_source_experiments`: X1 cross-source agreement (all regions), X2 cross-city prediction (9,469 audited edges, 10 cities). Results in `reports/metrics/SOURCE_EXPERIMENTS.md` and `web/public/data/findings.json`. |
-| Web app | Routes `/` (product home), `/explore` (map, details, area analysis, comparison, search, live OSM mode), `/coverage`, `/methodology`, `/about`, plus archive routes `/amsterdam`, `/check`, `/addresses`, `/research`. All static. |
-| Tests | pytest 69 incl. doctests (offline source/agreement tests included) · Vitest 85 (layer-codec parity, live-parser parity on real Overpass data, style-spec validation of every map layer, search, analysis, URL state) · Playwright 22 (11 scenarios × desktop/mobile) incl. explore, comparison, coverage, methodology, all axe-clean. |
+| Signature experiences | Home reveal + destinations + guided tour; `/journey` (4 profiles on pedestrian graphs, slope colouring, 3D terrain, elevation profiles). |
+| Web app | Routes `/` (product home), `/journey`, `/explore` (map, details, area analysis, comparison, search, live OSM mode), `/coverage`, `/methodology`, `/about`, plus archive routes `/amsterdam`, `/check`, `/addresses`, `/research`. All static. |
+| Tests | pytest 80 incl. doctests (offline source/agreement tests included) · Vitest 160 (layer-codec parity, live-parser parity on real Overpass data, style-spec validation of every map layer, search, analysis, URL state) · Playwright 26 (13 scenarios × desktop/mobile) incl. explore, comparison, coverage, methodology, all axe-clean. |
 | CI | Python lint/tests; web lint/typecheck/test/build; e2e. |
 | Deployment | Prepared for Vercel (root `web/`, static). **Not deployed.** |
 
@@ -25,7 +26,8 @@ remain available as a research archive.
 |---|---|
 | Multi-source regional data platform | `ad17d7c` |
 | Map-first explorer, area analysis, comparison, search, live OSM mode, coverage page | `44e3977` |
-| Methodology, X1/X2 experiments, keyboard list of nearby barriers, docs | latest commit |
+| Methodology, X1/X2 experiments, keyboard list of nearby barriers, docs | `b4dc352` (pushed) |
+| Signature experiences: story home, tour, journeys, hills | latest commit |
 
 ## New results (2026-11-29)
 - **Documentation varies enormously.** OSM has kerb information for 76% of crossings in DC
@@ -43,6 +45,19 @@ remain available as a research archive.
   Calibration is worse than the base rate out of city because prevalence ranges 33–79%.
   Labels also track audit effort (user count alone gives AUC 0.70). **Decision:** no
   predicted probabilities are published on the map.
+
+## Journeys and hills (2026-11-29)
+- **Graphs:** pedestrian graphs for 4 regions (Seattle 8,841 nodes / 246 km; DC 8,586 / 267 km),
+  each 97–99.8% in one component.
+- **Elevation:** AWS Terrain Tiles z15, sampled every ~10 m along edges. Edges under 20 m use
+  their street's average grade.
+- **Grade validation:** DEM grades vs Project Sidewalk grades give Pearson 0.986 (Seattle,
+  n = 812) and 0.949 (DC, n = 845). This shows consistency between elevation pipelines, not
+  field accuracy. Amsterdam is flat and within noise, so its grades do not agree.
+- **Example trip** (Seattle, First Hill Student Center → Thomas Street Mini Park):
+  - Shortest walk: 1.84 km with 29 m of climbing and 1 stair segment.
+  - Gentle slopes: 1.99 km with 12 m of climbing.
+  - "Only documented step-free": often finds no path, because unknown crossings break every way.
 
 ## Important technical decisions
 - **Small curated regions + live mode** instead of whole cities: sources can be cross-checked
@@ -70,6 +85,9 @@ remain available as a research archive.
 - The repository has no source-code licence file; that decision belongs to the team and the owner.
 
 ## Next steps (highest value first)
+0. Signature follow-ups: survey-priority layer ("where would a survey help most"),
+   neighbourhood comparison ("accessibility divide") with appropriate statistics, and
+   journey links from destination summaries.
 1. **More regions with authoritative inventories** (e.g. NYC pedestrian-ramp survey with
    measured slopes; Chicago/Pittsburgh with Project Sidewalk), keeping regions small.
 2. **Slope:** derive sidewalk grade from AHN (NL, CC0) and USGS 3DEP (US, PD) as a *derived*

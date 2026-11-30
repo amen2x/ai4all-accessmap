@@ -24,9 +24,10 @@ async function expectNoSeriousA11yViolations(page: Page) {
 test("home page leads into the product", async ({ page }) => {
   const errors = trackErrors(page);
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("documented about a sidewalk");
-  await expect(page.getByRole("link", { name: "Open the explorer" })).toBeVisible();
-  for (const city of ["Seattle", "Washington, DC"]) await expect(page.getByRole("link", { name: new RegExp(city) }).first()).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("doesn't show you the step");
+  await expect(page.getByRole("link", { name: "Take the 90-second tour" })).toBeVisible();
+  await expect(page.getByRole("slider", { name: /Compare a typical map/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Seattle Central College/ })).toHaveAttribute("href", /dest=seattle-central-college/);
   await expectNoSeriousA11yViolations(page);
   expect(errors).toEqual([]);
 });
@@ -70,6 +71,34 @@ test("coverage page shows every region with its gaps", async ({ page }) => {
   await expect(page.getByRole("img", { name: /OSM documentation index.*Seattle/ })).toBeVisible();
   await expectNoSeriousA11yViolations(page);
   expect(errors).toEqual([]);
+});
+
+test("journeys compare four profiles on real sidewalks", async ({ page }) => {
+  const errors = trackErrors(page);
+  await page.goto("/journey");
+  const group = page.getByRole("radiogroup", { name: "Highlight a journey" });
+  await expect(group).toBeVisible({ timeout: 30_000 });
+  await expect(group.getByRole("radio")).toHaveCount(4);
+  await expect(group.getByRole("radio", { name: /Shortest walk.*km/ })).toBeVisible();
+  await group.getByRole("radio", { name: /Gentle slopes/ }).click();
+  await expect(page).toHaveURL(/p=gentle/);
+  await expect(page.getByRole("img", { name: /Elevation profile, Gentle slopes/ })).toBeVisible();
+  await page.getByRole("combobox", { name: "Example trip" }).selectOption({ label: "Washington, DC: Metro Center → Convention Center" });
+  await expect(page).toHaveURL(/region=washington-dc-downtown/);
+  await expect(group.getByRole("radio", { name: /Shortest walk.*km/ })).toBeVisible({ timeout: 30_000 });
+  await expectNoSeriousA11yViolations(page);
+  expect(errors).toEqual([]);
+});
+
+test("guided tour walks through real places", async ({ page }) => {
+  await page.goto("/explore?tour=1");
+  const tour = page.getByRole("region", { name: "Guided tour" });
+  await expect(tour).toContainText("A street map");
+  await tour.getByRole("button", { name: "Next", exact: true }).click();
+  await expect(tour).toContainText("Within 300 m of Seattle Central College", { timeout: 30_000 });
+  await expect(page).toHaveURL(/tour=2/);
+  await tour.getByRole("button", { name: "Exit tour" }).click();
+  await expect(tour).toBeHidden();
 });
 
 test("methodology renders sources, experiments and the research archive", async ({ page }) => {

@@ -189,6 +189,7 @@ export function ExploreMap(props: ExploreMapProps) {
       container.current!,
       { ...start, maxZoom: 20, minZoom: 1.5 },
       (map) => {
+        mapRef.current = map;
         for (const id of SOURCES) if (!map.getSource(id)) map.addSource(id, { type: "geojson", data: geo.current[id] ?? EMPTY });
         for (const spec of layerSpecs()) if (!map.getLayer(spec.id)) map.addLayer(spec);
         setReady(true);

@@ -15,6 +15,10 @@ export interface ExploreState {
   vs: [number, number] | null;
   /** Live OpenStreetMap mode: centre of the fetched area (outside curated regions). */
   live: [number, number] | null;
+  /** Destination id (lib/destinations) that the analysis circle is centred on. */
+  dest: string | null;
+  /** Guided tour step (0-based) or null. */
+  tour: number | null;
 }
 
 export const RADII = [150, 300, 500, 800] as const;
@@ -28,6 +32,8 @@ export const DEFAULT_EXPLORE: ExploreState = {
   radius: 300,
   vs: null,
   live: null,
+  dest: null,
+  tour: null,
 };
 
 const LAYER_KEYS = new Set<string>(LAYERS.map((l) => l.key));
@@ -57,6 +63,10 @@ export function parseExploreState(search: string): ExploreState {
   s.at = point(q.get("at"));
   s.vs = s.at ? point(q.get("vs")) : null;
   s.live = s.region ? null : point(q.get("live"));
+  const dest = q.get("dest");
+  if (dest && /^[a-z0-9-]{1,60}$/.test(dest) && s.at) s.dest = dest;
+  const tour = q.get("tour");
+  if (tour !== null) s.tour = Math.max(0, Math.min(20, (Number(tour) || 1) - 1));
   const r = Number(q.get("r"));
   if ((RADII as readonly number[]).includes(r)) s.radius = r;
   return s;
@@ -76,6 +86,8 @@ export function serializeExploreState(s: ExploreState): string {
   if (s.at && s.vs) q.set("vs", fmt(s.vs));
   if (s.at && s.radius !== DEFAULT_EXPLORE.radius) q.set("r", String(s.radius));
   if (s.live && !s.region) q.set("live", fmt(s.live));
+  if (s.dest && s.at) q.set("dest", s.dest);
+  if (s.tour !== null) q.set("tour", String(s.tour + 1));
   const str = q.toString().replace(/%2C/g, ",").replace(/%3A/g, ":");
   return str ? `?${str}` : "";
 }

@@ -6,6 +6,7 @@ import { readRegionsIndex } from "@/lib/coverage-server";
 import { VOCAB } from "@/lib/regions";
 
 import { Findings } from "./findings";
+import { JourneysMethod } from "./journeys";
 
 export const metadata: Metadata = {
   title: "Methodology",
@@ -81,6 +82,7 @@ export default function MethodologyPage() {
             ["crossings", "Crossings"],
             ["coverage", "Coverage"],
             ["analysis", "Area analysis"],
+            ["journeys", "Journeys & slopes"],
             ["search", "Search"],
             ["findings", "Experiments"],
             ["limits", "Limitations"],
@@ -219,6 +221,10 @@ export default function MethodologyPage() {
           normalises it with a TypeScript port of the pipeline&apos;s parser. The port is tested against the Python parser on real Overpass responses.
           Live areas have OpenStreetMap only, so nothing can be cross-checked there.
         </p>
+      </Section>
+
+      <Section id="journeys" title="Journeys and slopes">
+        <JourneysMethod />
       </Section>
 
       <Section id="search" title="Search">

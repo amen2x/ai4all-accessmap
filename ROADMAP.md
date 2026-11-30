@@ -29,7 +29,18 @@ multi-source accessibility-infrastructure product. ✅ done · 🔄 in progress 
   baselines incl. length-only, calibration, audit-effort analysis). Mostly negative; no estimates
   published.
 
-## Milestone 7 — Depth (next, in priority order)
+## Milestone 7 — Signature experiences ✅ (first round)
+- ✅ Story-first home page: "typical map vs what is documented" reveal on real data
+- ✅ "The last 300 metres": real destinations open a destination-centred summary
+- ✅ Guided tour (6 steps, real places, live numbers)
+- ✅ "Same destination, different journey": pedestrian graphs (4 regions), 4 profiles,
+  Python/TS parity-tested Dijkstra, route metrics, elevation profiles
+- ✅ "See the hills": DEM-derived grades (AWS Terrain Tiles), slope colouring, hillshade, 3D terrain;
+  grades validated against Project Sidewalk (r 0.99 Seattle, 0.95 DC; not meaningful in flat Amsterdam)
+- ⏳ "Accessibility divide": neighbourhood comparison with appropriate statistics
+- ⏳ Survey-priority layer ("where would a survey help most")
+
+## Milestone 8 — Depth (next, in priority order)
 - ⏳ More regions with authoritative data (NYC ramp survey; Chicago, Pittsburgh)
 - ⏳ Derived slope from elevation models (AHN, 3DEP), validated against PS grade and SDOT cross-slope
 - ⏳ Source-disagreement layer ("to verify" corners) from X1 matches
@@ -39,8 +50,8 @@ multi-source accessibility-infrastructure product. ✅ done · 🔄 in progress 
 
 ## Deferred / needs approval
 - 💤 Backend (vector tiles / API) — only when regions grow to whole cities
-- 💤 Accessible routing — the networks are incomplete and unvalidated (X1). Revisit only with
-  validated, connected sidewalk graphs, and present it as experimental analysis.
+- 💤 Turn-by-turn or recommended "accessible routes" — journey comparison stays an experimental
+  comparison of documented data (networks incomplete; X1 shows sources disagree).
 - 💤 Public deployment — needs owner approval
 
 ## Explicit non-goals

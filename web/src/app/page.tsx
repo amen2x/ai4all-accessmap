@@ -1,7 +1,7 @@
-import Image from "next/image";
 import Link from "next/link";
 
-import { fmtInt } from "@/components/ui";
+import { RevealMap } from "@/components/home/reveal-map";
+import { DESTINATIONS, destinationHref } from "@/lib/destinations";
 
 import index from "../../public/data/regions/index.json";
 
@@ -9,152 +9,183 @@ type Region = (typeof index.regions)[number];
 const kerbShare = (r: Region) => r.coverage.crossings_kerb / Math.max(1, r.coverage.crossings);
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
-const SOURCE_SHORT: Record<string, string> = {
-  osm: "OpenStreetMap",
-  project_sidewalk: "Project Sidewalk audits",
-  sdot: "Seattle city inventory",
-  dcgis: "DC city inventory",
-  pmr: "Amsterdam municipal survey",
-};
-
-const QUESTIONS = [
-  {
-    q: "Is there a curb ramp at this corner?",
-    a: "Crossings combine every kerb record nearby: kerb tags in OpenStreetMap, the city's own ramp inventory, and volunteers' labels from street-level imagery. Each answer names its source, and says when no source knows.",
-  },
-  {
-    q: "What could get in the way around here?",
-    a: "Search an address or drop a circle on the map to list documented steps, barriers, raised kerbs, missing ramps and reported surface problems within 150–800 m, next to how much of the area is documented at all.",
-  },
-  {
-    q: "How much does the map actually know?",
-    a: "Coverage maps show, per hexagon, how much of the mapped infrastructure carries accessibility details. Gaps are shown as gaps, never as inaccessible or accessible.",
-  },
-];
+const HERO_REGION = "seattle-capitol-hill";
 
 export default function Home() {
   const regions = index.regions;
-  const totalCrossings = regions.reduce((s, r) => s + r.coverage.crossings, 0);
-  const totalLabels = regions.reduce((s, r) => s + (r.coverage.ps_labels ?? 0), 0);
-  const totalRamps = regions.reduce((s, r) => s + (r.coverage.inv_ramps ?? 0), 0);
-  const lowest = [...regions].sort((a, b) => kerbShare(a) - kerbShare(b))[0];
-  const highest = [...regions].sort((a, b) => kerbShare(b) - kerbShare(a))[0];
+  const hero = regions.find((r) => r.id === HERO_REGION)!;
+  const ks = hero.counts.osm.crossing_kerb_status as Record<string, number>;
+  const heroCounts = { stepFree: ks.step_free ?? 0, raised: ks.raised ?? 0, unknown: (ks.undocumented ?? 0) + (ks.kerb_type_unknown ?? 0) };
+  const sorted = [...regions].sort((a, b) => kerbShare(b) - kerbShare(a));
+  const most = sorted[0];
+  const least = sorted[sorted.length - 1];
 
   return (
     <>
-      <section className="border-b border-rule">
-        <div className="mx-auto grid max-w-[1280px] items-center gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[1fr_1.1fr] lg:py-16">
+      {/* 1 · The problem, in one interaction */}
+      <section className="relative overflow-hidden border-b border-rule">
+        <div className="mx-auto grid max-w-[1280px] items-center gap-10 px-4 pt-10 pb-12 sm:px-6 lg:grid-cols-[0.95fr_1.15fr] lg:pt-16 lg:pb-16">
           <div className="space-y-6">
-            <p className="eyebrow">Open accessibility data · cross-checked · unknowns shown</p>
-            <h1 className="text-4xl font-bold leading-[1.08] tracking-tight text-ink sm:text-5xl lg:text-[3.3rem]">
-              Know what&apos;s documented about a sidewalk before you go.
+            <h1 className="text-[2.6rem] leading-[1.02] font-bold tracking-[-0.02em] text-ink sm:text-6xl lg:text-[4.1rem]">
+              A map shows you the street.
+              <span className="block text-brand">It doesn&apos;t show you the step.</span>
             </h1>
-            <p className="prose-am text-lg">
-              AccessMap brings curb ramps, crossings, surfaces, barriers and reported problems from open maps, city records and crowd audits onto one
-              map, and checks the sources against each other. Every value says where it came from. Where nobody has recorded anything, AccessMap says
-              so instead of guessing.
+            <p className="max-w-[34rem] text-lg leading-relaxed text-ink-2 sm:text-xl">
+              For anyone who uses a wheelchair, a walker or a stroller, one raised curb or a short flight of stairs can turn a five-minute walk into a
+              detour, or a dead end. Most maps can&apos;t tell you where those are. AccessMap shows what is known about the sidewalks around you,
+              and is honest about what isn&apos;t.
             </p>
             <div className="flex flex-wrap gap-3">
-              <Link href="/explore" className="rounded-md bg-ink px-5 py-3 font-bold text-white hover:bg-brand-strong">
-                Open the explorer
+              <Link href="/explore?tour=1" className="inline-flex items-center gap-2 rounded-full bg-ink px-6 py-3.5 font-bold text-white hover:bg-brand-strong">
+                <svg viewBox="0 0 20 20" className="h-4 w-4" aria-hidden="true">
+                  <path d="M6 4l10 6-10 6z" fill="currentColor" />
+                </svg>
+                Take the 90-second tour
               </Link>
-              <Link href="/coverage" className="rounded-md border-2 border-ink px-5 py-3 font-bold text-ink hover:bg-surface">
-                See what&apos;s missing
+              <Link href="/journey" className="rounded-full border-2 border-ink px-6 py-3 font-bold text-ink hover:bg-surface">
+                Compare journeys
               </Link>
             </div>
-            <dl className="grid max-w-lg grid-cols-3 gap-4 border-t border-rule pt-5">
-              <div>
-                <dt className="text-xs text-ink-3">Crossings mapped</dt>
-                <dd className="text-2xl font-bold tabular-nums">{fmtInt(totalCrossings)}</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-ink-3">Crowd-audit labels</dt>
-                <dd className="text-2xl font-bold tabular-nums">{fmtInt(totalLabels)}</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-ink-3">City curb-ramp records</dt>
-                <dd className="text-2xl font-bold tabular-nums">{fmtInt(totalRamps)}</dd>
-              </div>
-            </dl>
           </div>
-          <figure className="space-y-2">
-            <div className="overflow-hidden rounded-lg border border-rule bg-surface">
-              <Image
-                src="/images/explore-seattle.jpg"
-                alt="AccessMap explorer in Seattle's Capitol Hill: crossings coloured by kerb evidence (blue step-free, orange raised kerb, hollow grey no information), with an area summary panel listing crossings, steps and barriers within 300 metres."
-                width={1600}
-                height={944}
-                priority
-                className="h-auto w-full"
-              />
-            </div>
-            <figcaption className="text-sm text-ink-3">Capitol Hill, Seattle: kerb evidence at every mapped crossing, and an area summary.</figcaption>
-          </figure>
+          <RevealMap regionId={HERO_REGION} center={[-122.3205, 47.6155]} zoom={15.6} counts={heroCounts} areaName={`${hero.city}'s ${hero.name}`} />
         </div>
       </section>
 
-      <section className="mx-auto max-w-[1280px] px-4 py-12 sm:px-6">
-        <h2 className="text-2xl font-bold tracking-tight">Questions AccessMap helps answer</h2>
-        <div className="mt-6 grid gap-6 md:grid-cols-3">
-          {QUESTIONS.map((x) => (
-            <div key={x.q} className="space-y-2 border-t-2 border-ink pt-4">
-              <h3 className="text-lg font-bold">{x.q}</h3>
-              <p className="text-ink-2">{x.a}</p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="border-y border-rule bg-surface">
-        <div className="mx-auto max-w-[1280px] px-4 py-12 sm:px-6">
-          <div className="flex flex-wrap items-end gap-4">
-            <h2 className="text-2xl font-bold tracking-tight">Regions</h2>
-            <p className="text-ink-3">
-              Small areas where several independent sources overlap, so they can be checked against each other.
+      {/* 2 · The last 300 metres */}
+      <section className="border-b border-rule bg-surface">
+        <div className="mx-auto max-w-[1280px] px-4 py-10 sm:px-6">
+          <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
+            <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">The last 300 metres</h2>
+            <p className="max-w-2xl text-ink-2">
+              Pick a real destination and see what is documented on the way in: crossings, kerbs, steps, reported problems, and the gaps where nobody
+              has looked.
             </p>
           </div>
-          <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {regions.map((r) => (
-              <li key={r.id}>
-                <Link href={`/explore?region=${r.id}`} className="block h-full rounded-lg border border-rule bg-paper p-4 hover:border-brand">
-                  <span className="block text-lg font-bold">{r.city}</span>
-                  <span className="block text-sm text-ink-3">{r.name}</span>
-                  <span className="mt-3 block text-3xl font-bold tabular-nums text-brand">{pct(kerbShare(r))}</span>
-                  <span className="block text-xs text-ink-3">of {fmtInt(r.coverage.crossings)} crossings have kerb information in OpenStreetMap</span>
-                  <span className="mt-3 block text-xs text-ink-2">{r.sources.map((s) => SOURCE_SHORT[s] ?? s).join(" · ")}</span>
+          <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {DESTINATIONS.map((d) => (
+              <li key={d.id}>
+                <Link href={destinationHref(d)} className="group flex h-full items-start gap-3 rounded-xl border border-rule bg-paper p-4 transition-colors hover:border-brand hover:bg-brand-soft/40">
+                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand text-white" aria-hidden="true">
+                    <svg viewBox="0 0 20 20" className="h-4 w-4">
+                      <path d="M10 2a6 6 0 016 6c0 4.4-6 10-6 10S4 12.4 4 8a6 6 0 016-6zm0 3.5A2.5 2.5 0 1010 10.5 2.5 2.5 0 0010 5.5z" fill="currentColor" />
+                    </svg>
+                  </span>
+                  <span>
+                    <span className="block font-bold group-hover:text-brand-strong">{d.name}</span>
+                    <span className="block text-sm text-ink-3">
+                      {d.kind} · {d.city}
+                    </span>
+                  </span>
                 </Link>
               </li>
             ))}
           </ul>
-          <p className="mt-5 max-w-3xl text-sm text-ink-2">
-            Documentation varies enormously: {pct(kerbShare(highest))} of crossings in {highest.city} {highest.name} carry kerb information, against{" "}
-            {pct(kerbShare(lowest))} in {lowest.city} {lowest.name}. A map that hides this gap would present guesses as facts.
-          </p>
         </div>
       </section>
 
-      <section className="mx-auto grid max-w-[1280px] gap-8 px-4 py-12 sm:px-6 md:grid-cols-2">
+      {/* 3 · Signature experiences */}
+      <section className="mx-auto max-w-[1280px] px-4 py-14 sm:px-6">
+        <h2 className="max-w-3xl text-3xl font-bold tracking-tight sm:text-4xl">Three questions a normal map can&apos;t answer</h2>
+        <div className="mt-8 grid gap-6 lg:grid-cols-3">
+          <Link href="/journey" className="group flex flex-col rounded-2xl border border-rule bg-surface p-6 hover:border-ink">
+            <span className="text-sm font-bold tracking-wide text-brand uppercase">Same destination, different journey</span>
+            <span className="mt-2 text-xl font-bold">Which way would you go?</span>
+            <span className="mt-2 flex-1 text-ink-2">
+              The shortest walk, the gentlest climb and the route without steps are often three different paths. Compare them on real sidewalks,
+              with every unknown kerb counted.
+            </span>
+            <span className="mt-4 font-bold text-ink group-hover:underline">Compare journeys →</span>
+          </Link>
+          <Link href="/journey?hills=1" className="group flex flex-col rounded-2xl border border-rule bg-surface p-6 hover:border-ink">
+            <span className="text-sm font-bold tracking-wide text-brand uppercase">See the hills</span>
+            <span className="mt-2 text-xl font-bold">Where does the ground rise?</span>
+            <span className="mt-2 flex-1 text-ink-2">
+              Seattle&apos;s Capitol Hill is steep. Sidewalks are coloured by estimated slope from an elevation model, with a 3D terrain view and an
+              elevation profile for every journey.
+            </span>
+            <span className="mt-4 font-bold text-ink group-hover:underline">See the hills →</span>
+          </Link>
+          <Link href="/coverage" className="group flex flex-col rounded-2xl border border-rule bg-surface p-6 hover:border-ink">
+            <span className="text-sm font-bold tracking-wide text-brand uppercase">Mapping the unknown</span>
+            <span className="mt-2 text-xl font-bold">How much does the map know?</span>
+            <span className="mt-2 flex-1 text-ink-2">
+              Kerb information exists for {pct(kerbShare(most))} of crossings in {most.city}&apos;s {most.name}, but only {pct(kerbShare(least))} in{" "}
+              {least.city}&apos;s {least.name}. See where the gaps are, and where a survey would help most.
+            </span>
+            <span className="mt-4 font-bold text-ink group-hover:underline">Explore the gaps →</span>
+          </Link>
+        </div>
+      </section>
+
+      {/* 4 · Why trust it */}
+      <section className="border-y border-rule bg-ink text-white">
+        <div className="mx-auto grid max-w-[1280px] gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[1fr_1.2fr]">
+          <div className="space-y-4">
+            <h2 className="text-3xl font-bold tracking-tight">Built to say &ldquo;we don&apos;t know&rdquo;</h2>
+            <p className="text-lg text-white/80">
+              Every detail on the map comes from a named source: volunteer mappers, city inspectors, or people checking street-level photos. When the
+              sources disagree, AccessMap shows both. When none of them has looked, it says so, instead of guessing.
+            </p>
+            <Link href="/methodology" className="inline-block font-bold text-[#9fd4cf] underline underline-offset-4">
+              How it works
+            </Link>
+          </div>
+          <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-white/15 sm:grid-cols-4">
+            {[
+              [String(regions.length), "neighbourhoods in 3 cities"],
+              [regions.reduce((s, r) => s + r.coverage.crossings, 0).toLocaleString("en-US"), "crossings mapped"],
+              [regions.reduce((s, r) => s + (r.coverage.ps_labels ?? 0), 0).toLocaleString("en-US"), "crowd-audit labels"],
+              [regions.reduce((s, r) => s + (r.coverage.inv_ramps ?? 0), 0).toLocaleString("en-US"), "city curb-ramp records"],
+            ].map(([v, l]) => (
+              <div key={l} className="bg-ink p-5">
+                <dt className="sr-only">{l}</dt>
+                <dd className="text-3xl font-bold tabular-nums">{v}</dd>
+                <dd className="mt-1 text-sm text-white/70">{l}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </section>
+
+      {/* 5 · Story */}
+      <section className="mx-auto grid max-w-[1280px] gap-10 px-4 py-14 sm:px-6 md:grid-cols-2">
         <div className="space-y-3">
-          <h2 className="text-2xl font-bold tracking-tight">How it works</h2>
+          <h2 className="text-2xl font-bold tracking-tight">Where AccessMap came from</h2>
           <p className="text-ink-2">
-            A Python pipeline pulls each source through its public API, normalises it into one schema with an explicit evidence type (documented,
-            measured, city record, crowd audit, derived, estimated) and builds compact map layers and a coverage grid. Sources stay in separate files
-            under their own licences. The web app runs entirely in the browser: search, area analysis and comparison need no server.
+            AccessMap began in Summer 2026 as a collaborative research project in the AI4ALL Ignite program. Group 13A (Zheng Zhang, Zaina Nadeem,
+            Laxmi Pesara, Ashton Moraes and Amen Bush) built machine-learning models on Amsterdam&apos;s sidewalk survey and crowd-labelled US
+            addresses, and published them as a research app.
           </p>
-          <Link href="/methodology" className="inline-block font-bold text-brand underline underline-offset-2">
-            Methodology, data sources and experiments
+          <p className="text-ink-2">
+            The current version is an independent continuation by Amen Bush. It re-tested the original models, then rebuilt AccessMap as a product
+            around several independent data sources, cross-checks between them, journey comparison and an honest account of what is unknown.
+          </p>
+          <Link href="/about" className="inline-block font-bold text-brand underline underline-offset-2">
+            Credits and what changed
           </Link>
         </div>
         <div className="space-y-3">
-          <h2 className="text-2xl font-bold tracking-tight">Where it started</h2>
-          <p className="text-ink-2">
-            AccessMap began as an AI4ALL Ignite research project (Group 13A, Summer 2026) on two datasets: Amsterdam&apos;s measured sidewalk network
-            and crowd-labelled US addresses. Version 2 re-tested those results and found that the models mostly re-learned labelling rules and geography,
-            which motivated this multi-source approach. The original tools remain available.
-          </p>
-          <Link href="/methodology#archive" className="inline-block font-bold text-brand underline underline-offset-2">
-            Research archive
-          </Link>
+          <h2 className="text-2xl font-bold tracking-tight">For the curious</h2>
+          <ul className="space-y-2 text-ink-2">
+            <li>
+              <Link className="font-bold text-ink underline underline-offset-2" href="/explore">
+                Explorer
+              </Link>{" "}
+              Every layer, area analysis, comparison, live data for any city.
+            </li>
+            <li>
+              <Link className="font-bold text-ink underline underline-offset-2" href="/methodology#findings">
+                Experiments
+              </Link>{" "}
+              How far sources agree, and why predicting problems in an unseen city failed.
+            </li>
+            <li>
+              <Link className="font-bold text-ink underline underline-offset-2" href="/methodology#archive">
+                Research archive
+              </Link>{" "}
+              The original AI4ALL tools and their re-evaluation.
+            </li>
+          </ul>
         </div>
       </section>
     </>

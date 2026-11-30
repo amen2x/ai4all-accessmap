@@ -30,6 +30,8 @@ import { bboxBounds, layerUrl, loadRegionsIndex, regionContaining, type RegionMe
 import { buildGeoJson } from "@/components/explorer/segment-map";
 
 import { AreaReport } from "./area-report";
+import { TOUR, TourCard } from "./tour";
+import { destinationById } from "@/lib/destinations";
 import { ExploreMap, type LoadedLayers } from "./explore-map";
 import { FeatureDetail } from "./feature-detail";
 import { Legend } from "./legend";
@@ -172,10 +174,26 @@ function ExploreReady({ index }: { index: RegionsIndex }) {
   useEffect(() => {
     if (didInit.current) return;
     didInit.current = true;
-    if (ui.at) queueMicrotask(() => setFlyTo({ center: ui.at!, zoom: 16, key: Date.now() }));
-  }, [ui.at]);
+    if (ui.tour !== null) {
+      const st = TOUR[ui.tour] ?? TOUR[0];
+      queueMicrotask(() => {
+        setUi((s) => ({ ...s, ...st.patch, live: null, tour: Math.min(ui.tour!, TOUR.length - 1) }));
+        setFlyTo({ ...st.camera, key: Date.now() });
+      });
+    } else if (ui.at) queueMicrotask(() => setFlyTo({ center: ui.at!, zoom: 16, key: Date.now() }));
+  }, [ui.at, ui.tour]);
 
   const update = (patch: Partial<ExploreState>) => setUi((s) => ({ ...s, ...patch }));
+  const goToStep = (i: number) => {
+    const st = TOUR[i];
+    if (!st) return;
+    update({ ...st.patch, live: null, tour: i });
+    setFlyTo({ ...st.camera, key: Date.now() });
+    setClickMode("inspect");
+    setNotice(null);
+    setOffer(null);
+  };
+  const dest = ui.dest ? destinationById(ui.dest) : undefined;
 
   const selectRegion = (id: string | null) => {
     const r = index.regions.find((x) => x.id === id) ?? null;
@@ -189,7 +207,7 @@ function ExploreReady({ index }: { index: RegionsIndex }) {
     const r = regionContaining(index, p.lon, p.lat);
     setFlyTo({ center: [p.lon, p.lat], zoom: p.zoom ?? 17, key: Date.now() });
     if (r) {
-      update({ region: r.id, at: [p.lon, p.lat], vs: null, sel: null, live: null });
+      update({ region: r.id, at: [p.lon, p.lat], vs: null, sel: null, live: null, dest: null });
       setNotice(null);
       setOffer(null);
     } else if (inLive([p.lon, p.lat])) {
@@ -228,7 +246,7 @@ function ExploreReady({ index }: { index: RegionsIndex }) {
     const c = viewCenter.current ?? region?.center;
     if (!c) return;
     const r = regionContaining(index, c[0], c[1]);
-    if (r) update({ region: r.id, at: c, vs: null, live: null });
+    if (r) update({ region: r.id, at: c, vs: null, live: null, dest: null });
     else if (inLive(c)) update({ at: c, vs: null });
     else setNotice("The map centre is outside the curated regions and the live area. Pan into a region, or search a place to load live data.");
   };
@@ -327,7 +345,7 @@ function ExploreReady({ index }: { index: RegionsIndex }) {
           {analysisA && !analysisB && (
             <AreaReport
               a={analysisA}
-              title="Area summary"
+              title={dest ? `The last ${ui.radius} m to ${dest.name}` : "Area summary"}
               onFocus={(it) => {
                 update({ sel: { layer: it.layer, index: it.index } });
                 setFlyTo({ center: [it.lon, it.lat], zoom: 18.5, key: Date.now() });
@@ -368,7 +386,7 @@ function ExploreReady({ index }: { index: RegionsIndex }) {
               setNotice(liveCenter ? `That spot is outside the ${LIVE_RADIUS_M} m live area.` : "That spot is outside the curated regions.");
               return;
             }
-            if (clickMode === "a") update({ region: r.id, at: p, vs: r.id === ui.region ? ui.vs : null });
+            if (clickMode === "a") update({ region: r.id, at: p, vs: r.id === ui.region ? ui.vs : null, dest: null });
             else if (clickMode === "b") {
               if (r.id !== ui.region) setNotice("Comparisons use one region's data; pick a spot in the same region.");
               else update({ vs: p });
@@ -389,6 +407,7 @@ function ExploreReady({ index }: { index: RegionsIndex }) {
             Some layers failed to load. Reload to retry.
           </p>
         )}
+        {ui.tour !== null && <TourCard step={ui.tour} ctx={{ region, analysis: analysisA }} onStep={goToStep} onExit={() => update({ tour: null })} />}
         {clickMode !== "inspect" && (
           <p role="status" className="absolute inset-x-0 top-3 mx-auto w-fit rounded-md bg-ink px-3 py-1.5 text-sm text-white shadow">
             Click the map to place {clickMode === "a" ? "the area" : "the comparison area"} · Esc to cancel
@@ -545,7 +564,7 @@ function Comparison({ a, b }: { a: ReturnType<typeof analyzeArea>; b: ReturnType
     ["Crossings mapped", (x) => String(x.crossings.total)],
     ["…step-free documented", (x) => String(k(x, "step_free"))],
     ["…raised kerb documented", (x) => String(k(x, "raised"))],
-    ["Steps mapped", (x) => String(x.steps.count)],
+    ["Stairways mapped", (x) => String(x.steps.count)],
     ["Point barriers", (x) => String(x.barriers.count)],
     ...(a.ps ? ([["Problems labelled (Project Sidewalk)", (x: ReturnType<typeof analyzeArea>) => String(["NoCurbRamp", "Obstacle", "SurfaceProblem", "NoSidewalk"].reduce((s, t) => s + (x.ps?.labels[t] ?? 0), 0))]] as Array<[string, (x: ReturnType<typeof analyzeArea>) => string]>) : []),
     ...(a.ramps ? ([["Corners without a ramp (city)", (x: ReturnType<typeof analyzeArea>) => String(x.ramps?.presence.missing ?? 0)]] as Array<[string, (x: ReturnType<typeof analyzeArea>) => string]>) : []),

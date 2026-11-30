@@ -4,6 +4,23 @@ All notable changes to AccessMap. Dates are 2026.
 
 ## [2.1.0-dev] — unreleased (branch `feature/accessmap-v2`) — map-first, multi-source product
 
+### Added (signature experiences)
+- Home page rebuilt around the human problem. A draggable "typical map vs what is documented"
+  reveal on real Seattle data, real destinations for "the last 300 metres", and signature
+  experience cards.
+- Guided tour (`/explore?tour=1`): six user-paced steps through real places with live numbers.
+- `/journey`: "Same destination, different journey".
+  - Pedestrian graphs built from OSM (`accessmap/graph.py`, `pipeline/build_graphs.py`).
+  - Four cost profiles in Python (`accessmap/routing.py`) and TypeScript (`web/src/lib/routing.ts`),
+    parity-tested on 72 cases.
+  - Route metrics: distance, climb, steepest grade, stairs, raised kerbs, unknown crossings.
+  - Elevation profiles.
+- "See the hills": DEM-derived grades from AWS Terrain Tiles (`accessmap/elevation.py`),
+  slope-coloured sidewalks, hillshade and 3D terrain. Grades are validated against Project
+  Sidewalk street grades.
+- Explorer: destination-centred summaries (`dest=`), and a map-ref race fix.
+- Methodology: a "Journeys and slopes" section.
+
 ### Added
 - Multi-source data platform:
   - `accessmap/schema.py`, `regions.py`, `layers.py`, `coverage.py`.

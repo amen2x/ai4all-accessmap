@@ -5,7 +5,8 @@ import { NavLinks } from "./nav-links";
 
 export const NAV = [
   { href: "/explore", label: "Explore" },
-  { href: "/coverage", label: "Data coverage" },
+  { href: "/journey", label: "Journeys" },
+  { href: "/coverage", label: "Coverage" },
   { href: "/methodology", label: "Methodology" },
   { href: "/about", label: "About" },
 ] as const;

@@ -1,0 +1,172 @@
+"""Pedestrian graph construction, terrarium decoding and routing semantics (offline, synthetic)."""
+
+import json
+
+import numpy as np
+import pytest
+
+from accessmap import graph as G
+from accessmap import paths, routing
+from accessmap.elevation import decode_terrarium
+
+LON, LAT = 4.9, 52.37
+D = 0.001  # ~68 m east-west, ~111 m north-south
+
+
+def node(i, lon, lat, **tags):
+    return {"type": "node", "id": i, "lon": lon, "lat": lat, "tags": tags}
+
+
+def way(i, nodes, coords, **tags):
+    return {
+        "type": "way",
+        "id": i,
+        "nodes": nodes,
+        "geometry": [{"lon": x, "lat": y} for x, y in coords],
+        "tags": tags,
+    }
+
+
+class FlatDEM:
+    """Elevation rising 10 m per 0.001° of latitude (~9% grade northwards)."""
+
+    def sample(self, lon, lat):
+        return (lat - LAT) / D * 10.0
+
+
+def elements():
+    p = {i: (LON + (i % 10) * D, LAT + (i // 10) * D) for i in range(40)}
+    return [
+        # sidewalk 0-1-2 (1 shared with the crossing), crossing 1-11 with a raised kerb node 11
+        way(100, [0, 1, 2], [p[0], p[1], p[2]], highway="footway", footway="sidewalk"),
+        way(101, [1, 11], [p[1], p[11]], highway="footway", footway="crossing"),
+        node(11, *p[11], barrier="kerb", kerb="raised"),
+        # steps 2-12 without ramp; residential street 12-11 without sidewalk tag
+        way(102, [2, 12], [p[2], p[12]], highway="steps"),
+        way(103, [12, 11], [p[12], p[11]], highway="residential"),
+        # disconnected footway far away (dropped as a small component)
+        way(104, [30, 31], [p[30], p[31]], highway="footway"),
+        # roads that are not walked along
+        way(105, [0, 10], [p[0], p[10]], highway="residential", sidewalk="separate"),
+        # turnstile on a sidewalk node in the middle of a way -> split there, barrier=1
+        way(106, [2, 3, 4], [p[2], p[3], p[4]], highway="footway", footway="sidewalk"),
+        node(3, *p[3], barrier="turnstile"),
+    ]
+
+
+@pytest.fixture(scope="module")
+def built():
+    gj, stats = G.build(elements(), (LON - 0.01, LAT - 0.01, LON + 0.02, LAT + 0.02), FlatDEM())
+    return json.loads(json.dumps(gj)), stats
+
+
+def test_split_and_components(built):
+    gj, stats = built
+    osm = gj["edges"]["osm"]
+    assert (
+        "w104" not in osm and "w105" not in osm
+    )  # small component dropped; separate-sidewalk road skipped
+    assert osm.count("w100") == 2  # split at shared node 1
+    assert osm.count("w106") == 2  # split at the barrier node 3
+    assert stats["components_before"] == 2
+    assert len(gj["lines"]) == len(osm)
+
+
+def test_node_and_edge_attributes(built):
+    gj, _ = built
+    v = gj["vocab"]
+    kinds = [v["kind"][k] for k in gj["edges"]["kind"]]
+    assert "street_unknown" in kinds and "steps" in kinds
+    ci = kinds.index("crossing")
+    assert v["edge_kerb"][gj["edges"]["kerb"][ci]] == "raised"
+    assert [
+        v["edge_kerb"][k]
+        for k, kd in zip(gj["edges"]["kerb"], kinds, strict=True)
+        if kd != "crossing"
+    ] == ["none"] * (len(kinds) - 1)
+    si = kinds.index("steps")
+    assert gj["edges"]["ramp"][si] == -1  # untagged steps: unknown ramp
+    nk = [v["node_kerb"][k] for k in gj["nodes"]["kerb"]]
+    assert nk.count("raised") == 1
+    assert sum(gj["nodes"]["barrier"]) == 1
+
+
+def test_rise_follows_direction(built):
+    gj, _ = built
+    kinds = [gj["vocab"]["kind"][k] for k in gj["edges"]["kind"]]
+    ci = kinds.index("crossing")  # northwards 1 -> 11: +10 m over ~111 m
+    assert gj["edges"]["rise_dm"][ci] == pytest.approx(100, abs=2)
+
+
+def test_terrarium_decode():
+    rgb = np.array([[[128, 0, 0], [127, 255, 128], [130, 100, 64]]], dtype=np.uint8)
+    assert decode_terrarium(rgb).tolist() == [[0.0, -0.5, 612.25]]
+
+
+def test_profiles_and_forbidden_cases(built):
+    gj, _ = built
+    g = routing.Graph(gj)
+    kinds = g.kind
+    steps = kinds.index("steps")
+    crossing = kinds.index("crossing")
+    street = kinds.index("street_unknown")
+    L = g.length_dm[steps] / 10
+    assert routing.edge_cost(g, steps, 1, "shortest") == L
+    assert routing.edge_cost(g, steps, 1, "step_free") is None
+    assert routing.edge_cost(g, steps, 1, "documented") is None
+    assert routing.edge_cost(g, steps, 1, "gentle") >= 3 * L
+    assert routing.edge_cost(g, crossing, 1, "step_free") is None  # raised kerb on the crossing
+    assert routing.edge_cost(g, street, 1, "documented") is None
+    # uphill costs more than downhill for "gentle"
+    assert routing.edge_cost(g, crossing, 1, "gentle") > routing.edge_cost(
+        g, crossing, -1, "gentle"
+    )
+    raised_node = g.nkerb.index("raised")
+    assert not routing.node_allowed(g, raised_node, "step_free")
+    assert routing.node_allowed(g, raised_node, "shortest")
+
+
+def test_dijkstra_is_deterministic_and_respects_profiles(built):
+    gj, _ = built
+    g = routing.Graph(gj)
+    origin = routing.snap(g, LON, LAT)  # node 0
+    raised = g.nkerb.index("raised")
+    r = routing.shortest_path(g, origin, raised, "shortest")
+    assert r is not None and r["nodes"][0] == origin and r["nodes"][-1] == raised
+    assert r == routing.shortest_path(g, origin, raised, "shortest")
+    assert (
+        routing.shortest_path(g, origin, raised, "step_free") is None
+    )  # entering a raised kerb is forbidden
+    m = routing.metrics(g, r)
+    assert m["length_m"] == pytest.approx(r["cost"])
+    assert m["raised_kerbs"] >= 1
+
+
+def test_metrics_counts_steps_and_climb(built):
+    gj, _ = built
+    g = routing.Graph(gj)
+    steps = g.kind.index("steps")
+    a, b = g.a[steps], g.b[steps]
+    r = routing.shortest_path(g, a, b, "shortest")
+    m = routing.metrics(g, r)
+    assert m["steps_count"] == 1
+    assert m["climb_m"] == pytest.approx(10, abs=0.3) or m["descent_m"] == pytest.approx(
+        10, abs=0.3
+    )
+
+
+def test_built_graphs_match_contract():
+    idx = paths.WEB_DATA / "graphs.json"
+    if not idx.exists():
+        pytest.skip("graphs not built")
+    summary = json.loads(idx.read_text(encoding="utf-8"))
+    for region_id in summary["regions"]:
+        gj = json.loads(
+            (paths.WEB_DATA / "regions" / region_id / "graph.json").read_text(encoding="utf-8")
+        )
+        assert gj["format"] == G.FORMAT and gj["region"] == region_id
+        n_nodes, n_edges = len(gj["nodes"]["lon"]), len(gj["edges"]["a"])
+        assert all(len(v) == n_nodes for v in gj["nodes"].values())
+        assert all(len(v) == n_edges for v in gj["edges"].values()) and len(gj["lines"]) == n_edges
+        assert max(gj["edges"]["a"] + gj["edges"]["b"]) < n_nodes
+        assert gj["source"]["elevation"]["attribution"]
