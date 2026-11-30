@@ -18,7 +18,9 @@ All notable changes to AccessMap. Dates are 2026.
 - Tests: pytest (criteria semantics, real-data facts, forest parity, retrieval), Vitest
   cross-language parity and unit tests, Playwright end-to-end tests with axe accessibility
   scans on desktop and mobile.
-- CI (GitHub Actions), Vercel configuration (not deployed), project documentation.
+- Explorer "Change vs v1 rule" view and sidewalk-area context in segment details.
+- CI (GitHub Actions), Vercel configuration (not deployed), project documentation,
+  README screenshots.
 
 ### Changed
 - Accessibility is reported as **meets / fails / insufficient data** instead of a binary

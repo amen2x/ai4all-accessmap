@@ -8,8 +8,8 @@ _Last updated: 2026-11-29 · branch `feature/accessmap-v2`_
 |---|---|
 | Python pipeline | `fetch_data` → `build_web_data` → `run_experiments` all run from raw data. Clean counts match v1 (72,274 rows / 58,394 accessible). |
 | Web app | 7 static routes: `/`, `/amsterdam`, `/check`, `/addresses`, `/research`, `/about`, 404. `next build` succeeds; all routes prerendered. |
-| Tests | pytest 32 (+ doctests) · Vitest 47 · Playwright 14 (7 scenarios × desktop/mobile, axe-clean). |
-| CI | `.github/workflows/ci.yml` (Python lint/tests, web lint/typecheck/test/build, e2e). First run happens on push. |
+| Tests | pytest 32 (+ doctests) · Vitest 51 · Playwright 14 (7 scenarios × desktop/mobile, axe-clean). |
+| CI | `.github/workflows/ci.yml` (Python lint/tests, web lint/typecheck/test/build, e2e). **First run on GitHub: all 3 jobs green**, including real-data tests (Kaggle fetch succeeded on the runner). |
 | Deployment | Prepared for Vercel (root `web/`, static, no env vars). **Not deployed.** |
 
 ## Milestones and commits
@@ -19,7 +19,9 @@ _Last updated: 2026-11-29 · branch `feature/accessmap-v2`_
 | Python package, criteria, retrieval, pipeline | `9e4e3fd` |
 | Experiment suite + results | `5579807` |
 | Web app (explorer, checker, search, research, about) | `9cb669c` |
-| Docs, e2e tests, CI, accessibility fixes | see `git log` after `9cb669c` |
+| Docs, e2e tests, CI, accessibility fixes | `61748e3` (pushed) |
+| Change-vs-v1 map mode, sidewalk-area context | `4df7371` |
+| README screenshots, docs refresh | latest commit |
 
 ## Important technical decisions
 - **Static-first.** No inference server. The criteria, search and legacy forest run in the
@@ -48,11 +50,17 @@ _Last updated: 2026-11-29 · branch `feature/accessmap-v2`_
   on low-end phones.
 - The repository has no source-code licence file; that decision belongs to the team and the owner.
 - The explorer is not axe-scanned on mobile in e2e (map overlay layout); it is scanned on desktop.
+- `sidewalk_id` groups a sidewalk *area* (a polygon with its own small network), so the
+  sidewalk context reports counts and lengths only, not whether a failing stretch blocks passage.
+
+## Performance (measured, desktop, Node 24)
+Address index build incl. JSON parse 157 ms; search 1.5 ms/query; segment decode 65 ms;
+criteria on all 72,224 segments 5 ms. Expect roughly 4–6× slower on low-end phones, still
+acceptable behind the loading skeleton, so no Web Worker yet.
 
 ## Next steps (highest value first)
-1. Watch the first CI run on GitHub; fix anything Linux-specific.
-2. Lighthouse audit (performance and accessibility) of `/amsterdam` and `/addresses`; move
-   index building to a Web Worker if needed.
-3. Explorer depth: per-sidewalk aggregation by `sidewalk_id`; criteria diff view.
-4. Research depth: bootstrap confidence intervals and calibration plots.
-5. With owner approval: Vercel preview deployment of `web/`.
+1. With owner approval: Vercel preview deployment of `web/` (root directory `web`).
+2. Lighthouse audit on a real deployment (performance/accessibility), then fix findings.
+3. Research depth: bootstrap confidence intervals and calibration plots for P2/H2.
+4. Explorer: a "compare any two criteria sets" mode (generalise the v1 change view).
+5. Profile on a low-end Android device; move index building to a Web Worker if needed.

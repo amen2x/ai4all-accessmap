@@ -17,16 +17,16 @@ Prioritised from the v2 audit (Nov 2026). ✅ done · 🔄 in progress · ⏳ pl
 - ✅ US address search (hybrid lexical, match classification, coverage)
 - ✅ Research and About pages generated from pipeline outputs
 
-## Milestone 3 — Quality and delivery 🔄
-- 🔄 Playwright end-to-end smoke tests + axe accessibility scans
-- 🔄 GitHub Actions CI (Python lint/tests without raw data; web test/lint/typecheck/build)
+## Milestone 3 — Quality and delivery 🔄 (only deployment-dependent items remain)
+- ✅ Playwright end-to-end smoke tests + axe accessibility scans (desktop + mobile)
+- ✅ GitHub Actions CI (Python lint/tests; web lint/typecheck/test/build; e2e), green on first run
 - ⏳ Lighthouse pass (performance, accessibility) and fixes
 - ⏳ Vercel preview deployment (needs owner approval)
 
 ## Milestone 4 — Depth (candidates, in priority order)
-- ⏳ Explorer: per-sidewalk aggregation (group segments by `sidewalk_id`) to show where a
-  whole sidewalk is blocked by a single narrow stretch
-- ⏳ Explorer: compare two criteria sets side by side (diff layer: segments whose status changes)
+- ✅ Explorer: sidewalk-area context (group segments by `sidewalk_id`) in the detail panel
+- ✅ Explorer: change-vs-v1 view (segments whose status changes)
+- ⏳ Explorer: generalise to comparing any two criteria sets
 - ⏳ Data-quality layer for crossings by source (curb data vs OSM vs Project Sidewalk)
 - ⏳ Research: calibration plots for the context models; bootstrap CIs instead of fold SDs
 - ⏳ Move address-index construction to a Web Worker if low-end devices show jank

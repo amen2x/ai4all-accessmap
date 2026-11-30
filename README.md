@@ -13,16 +13,29 @@ against a baseline. When the data cannot answer a question, AccessMap says so.
 > reports, poster and Streamlit app are preserved: see [`docs/v1-README.md`](docs/v1-README.md)
 > and the [original live app](https://accessmap-13a.streamlit.app).
 
+![AccessMap home page: headline, explanation and a real map of every Nieuwmarkt-Lastage segment coloured by criteria status](docs/images/home.webp)
+
 ---
 
 ## What's in version 2.0
 
 | | |
 |---|---|
-| **Amsterdam explorer** (`/amsterdam`) | Every segment of the City of Amsterdam's reduced-mobility network on one map. Adjust the width and curb thresholds and all 72,224 segments re-evaluate instantly. Click a segment to see why it passes, fails or lacks data. Includes a keyboard-accessible table view, shareable URLs and CSV/GeoJSON export. |
+| **Amsterdam explorer** (`/amsterdam`) | Every segment of the City of Amsterdam's reduced-mobility network on one map. Adjust the width and curb thresholds and all 72,224 segments re-evaluate instantly. Click a segment to see why it passes, fails or lacks data, and how its sidewalk area fares. A "change vs v1" view shows exactly what the new criteria reclassify. Includes a keyboard-accessible table view, shareable URLs and CSV/GeoJSON export. |
 | **Segment checker** (`/check`) | Describe a segment the way the dataset records it. Shows a transparent criteria check, how often that profile occurs in the real data, and the original Random Forest running in the browser for comparison. |
 | **US address search** (`/addresses`) | Typo-tolerant hybrid search (trigram TF-IDF + BM25) over crowd-labelled addresses. Each result says whether it is an exact match, a different house number, or not in the data. Shows geographic and ModernBERT neighbours with an honest caveat, plus a coverage breakdown. |
 | **Research** (`/research`) | Every experiment, generated from code: rule reconstruction, geographic leakage, spatial holdouts, retrieval benchmarks, limitations and reproducibility. |
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/explorer.webp" alt="Amsterdam explorer with a selected segment: width 0.80 m fails the 0.90 m threshold; detail panel explains evidence, legacy model and sidewalk-area context"><br><sub>Explorer: every segment explains its result</sub></td>
+<td width="50%"><img src="docs/images/change.webp" alt="Change-vs-v1 view of Osdorp-Midden: crossings without curb data highlighted as now having insufficient data"><br><sub>Change vs v1: 1,921 crossings were never measured</sub></td>
+</tr>
+<tr>
+<td><img src="docs/images/addresses.webp" alt="Address search flags a non-existent house number as 'Same street, different house number' and warns the address is probably not in the dataset"><br><sub>Search that says when an address is not covered</sub></td>
+<td><img src="docs/images/research.webp" alt="Research page dumbbell chart: ROC-AUC drops to chance for every method when whole states are held out"><br><sub>Geographic leakage, shown rather than hidden</sub></td>
+</tr>
+</table>
 
 ### Key findings (reproduced and extended from v1)
 
