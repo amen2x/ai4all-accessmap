@@ -65,3 +65,35 @@ export function countProfiles(segments: Segment[]): Map<string, number> {
   }
   return m;
 }
+
+export interface SidewalkSummary {
+  segments: number;
+  lengthM: number;
+  failing: number;
+  failingLengthM: number;
+  unknown: number;
+}
+
+/** Group segment indices by sidewalk_id (segments without an id are skipped). */
+export function indexSidewalks(segments: Segment[]): Map<number, number[]> {
+  const m = new Map<number, number[]>();
+  segments.forEach((s, i) => {
+    if (s.sidewalkId === null) return;
+    const list = m.get(s.sidewalkId);
+    if (list) list.push(i);
+    else m.set(s.sidewalkId, [i]);
+  });
+  return m;
+}
+
+export function summarizeSidewalk(ids: number[], segments: Segment[], assessments: Assessment[]): SidewalkSummary {
+  const out: SidewalkSummary = { segments: ids.length, lengthM: 0, failing: 0, failingLengthM: 0, unknown: 0 };
+  for (const i of ids) {
+    out.lengthM += segments[i].lengthM;
+    if (assessments[i].status === "fails") {
+      out.failing += 1;
+      out.failingLengthM += segments[i].lengthM;
+    } else if (assessments[i].status === "unknown") out.unknown += 1;
+  }
+  return out;
+}

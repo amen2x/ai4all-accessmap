@@ -9,7 +9,7 @@ export interface ExplorerState {
   district: 0 | 1 | null;
   statuses: Status[];
   pathTypes: number[];
-  colorBy: "status" | "evidence";
+  colorBy: "status" | "evidence" | "change";
   selected: number | null;
 }
 
@@ -56,7 +56,7 @@ export function parseState(search: string): ExplorerState {
     district: d === 0 || d === 1 ? d : null,
     statuses: statuses.length ? statuses : DEFAULT_STATE.statuses,
     pathTypes,
-    colorBy: q.get("view") === "evidence" ? "evidence" : "status",
+    colorBy: q.get("view") === "evidence" ? "evidence" : q.get("view") === "change" ? "change" : "status",
     selected: seg !== null && Number.isInteger(seg) ? seg : null,
   };
 }

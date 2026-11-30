@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { assessAll, countProfiles, summarize } from "@/lib/aggregate";
+import { assessAll, countProfiles, indexSidewalks, summarize, summarizeSidewalk } from "@/lib/aggregate";
 import { PRESETS, type Status } from "@/lib/criteria";
 import { DISTRICTS, type SegmentStore, type StopsFile } from "@/lib/data";
 import { download, segmentsToCsv, segmentsToGeoJson } from "@/lib/export";
@@ -73,6 +73,7 @@ function ExplorerReady({ store, stops }: { store: SegmentStore; stops: StopsFile
     [store],
   );
   const profileCounts = useMemo(() => countProfiles(store.segments), [store]);
+  const sidewalks = useMemo(() => indexSidewalks(store.segments), [store]);
 
   const inScope = useCallback(
     (i: number) => {
@@ -311,15 +312,18 @@ function ExplorerReady({ store, stops }: { store: SegmentStore; stops: StopsFile
                 >
                   <option value="status">Criteria status</option>
                   <option value="evidence">Width evidence</option>
+                  <option value="change">Change vs v1 rule</option>
                 </select>
               </label>
-              <label className="inline-flex items-center gap-1.5 text-sm">
-                <input type="checkbox" checked={showStops} onChange={(e) => setShowStops(e.target.checked)} className="accent-[var(--color-brand)]" />
-                Transit stops
-              </label>
+              {ui.colorBy === "status" && (
+                <label className="inline-flex items-center gap-1.5 text-sm">
+                  <input type="checkbox" checked={showStops} onChange={(e) => setShowStops(e.target.checked)} className="accent-[var(--color-brand)]" />
+                  Transit stops
+                </label>
+              )}
             </>
           )}
-          <Legend colorBy={ui.colorBy} showStops={showStops && view === "map"} />
+          <Legend colorBy={ui.colorBy} showStops={showStops && view === "map" && ui.colorBy === "status"} />
         </div>
 
         <div className="relative min-h-0 flex-1">
@@ -334,7 +338,8 @@ function ExplorerReady({ store, stops }: { store: SegmentStore; stops: StopsFile
               onSelect={select}
               fitKey={String(focus.key)}
               fitBounds={fitBounds}
-              showStops={showStops}
+              // Stop colours reuse the status palette, so only show them in the status view.
+              showStops={showStops && ui.colorBy === "status"}
             />
           </div>
           <div id="panel-table" role="tabpanel" aria-labelledby="tab-table" hidden={view !== "table"} className="absolute inset-0 bg-surface">
@@ -376,6 +381,11 @@ function ExplorerReady({ store, stops }: { store: SegmentStore; stops: StopsFile
                 criteria={ui.criteria}
                 profileCounts={profileCounts}
                 coords={store.coords[selected]}
+                sidewalk={
+                  store.segments[selected].sidewalkId === null
+                    ? null
+                    : summarizeSidewalk(sidewalks.get(store.segments[selected].sidewalkId!) ?? [], store.segments, assessments)
+                }
                 onClose={() => update({ selected: null })}
               />
             </div>
@@ -409,7 +419,14 @@ function Legend({ colorBy, showStops }: { colorBy: ExplorerState["colorBy"]; sho
   );
   return (
     <ul aria-label="Map legend" className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-ink-2">
-      {colorBy === "status" ? (
+      {colorBy === "change" ? (
+        <>
+          {item(line("#c9c4b6"), "Same status as v1")}
+          {item(line("var(--color-ink)", false, true), "Now insufficient data")}
+          {item(line("var(--color-fails)", false, true), "Now fails")}
+          {item(line("var(--color-meets)", false, true), "Now meets")}
+        </>
+      ) : colorBy === "status" ? (
         <>
           {item(line("var(--color-meets)"), "Meets")}
           {item(line("var(--color-fails)", false, true), "Fails (thicker)")}

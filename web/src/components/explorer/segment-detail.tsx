@@ -1,6 +1,6 @@
 "use client";
 
-import { profileKey } from "@/lib/aggregate";
+import { profileKey, type SidewalkSummary } from "@/lib/aggregate";
 import {
   CURB_STATUS_LABEL,
   STATUS_LABEL,
@@ -35,8 +35,10 @@ export function SegmentDetail({
   criteria,
   profileCounts,
   coords,
+  sidewalk,
   onClose,
 }: {
+  sidewalk: SidewalkSummary | null;
   segment: Segment;
   assessment: Assessment;
   criteria: Criteria;
@@ -130,6 +132,32 @@ export function SegmentDetail({
           with the median.
         </p>
       </div>
+
+      {sidewalk && (
+        <div className="space-y-1.5 rounded-md border border-rule bg-surface p-3 text-sm">
+          <p className="font-bold text-ink">Its sidewalk area (#{s.sidewalkId})</p>
+          <p className="text-ink-2">
+            {sidewalk.segments.toLocaleString("en-US")} segments, {Math.round(sidewalk.lengthM).toLocaleString("en-US")} m in
+            total.{" "}
+            {sidewalk.failing === 0 ? (
+              "No segment on it fails the current criteria."
+            ) : (
+              <>
+                <strong className="text-ink">{sidewalk.failing.toLocaleString("en-US")}</strong> fail (
+                {Math.round(sidewalk.failingLengthM).toLocaleString("en-US")} m,{" "}
+                {((sidewalk.failingLengthM / Math.max(sidewalk.lengthM, 1e-9)) * 100).toFixed(0)}% of its length).
+              </>
+            )}
+            {sidewalk.unknown > 0 && ` ${sidewalk.unknown.toLocaleString("en-US")} have insufficient data.`}
+          </p>
+          {sidewalk.failing > 0 && (
+            <p className="text-xs text-ink-3">
+              Whether a failing stretch can be bypassed within this area depends on the network layout, which
+              AccessMap does not analyse.
+            </p>
+          )}
+        </div>
+      )}
 
       <p className="text-sm text-ink-2">
         <span className="font-mono tabular font-bold">{sameProfile.toLocaleString("en-US")}</span> other segments

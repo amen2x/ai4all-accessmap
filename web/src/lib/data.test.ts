@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { assessAll, summarize } from "./aggregate";
+import { assessAll, indexSidewalks, summarize, summarizeSidewalk } from "./aggregate";
 import { PRESETS } from "./criteria";
 import { decodeAddresses, decodeSegments, type AddressesFile, type SegmentsFile } from "./data";
 import { segmentsToCsv } from "./export";
@@ -38,6 +38,17 @@ describe("decoded artifacts reproduce the Python pipeline", () => {
     store.segments.forEach((s, i) => {
       if (s.width !== null) expect(a[i].status === "meets" ? 1 : 0).toBe(s.v1Label);
     });
+  });
+
+  it("groups segments by sidewalk and sums their status", () => {
+    const sidewalks = indexSidewalks(store.segments);
+    expect(sidewalks.size).toBeGreaterThan(100);
+    const a = assessAll(store.segments, PRESETS[0].criteria);
+    const [id, ids] = [...sidewalks.entries()][0];
+    const sum = summarizeSidewalk(ids, store.segments, a);
+    expect(sum.segments).toBe(ids.length);
+    expect(sum.failing).toBe(ids.filter((i) => a[i].status === "fails").length);
+    expect(ids.every((i) => store.segments[i].sidewalkId === id)).toBe(true);
   });
 
   it("exports CSV with an attribution header", () => {

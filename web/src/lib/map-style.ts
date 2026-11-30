@@ -82,3 +82,44 @@ export function filterExpression(
   if (f.pathTypes.length) parts.push(["in", ["get", "p"], ["literal", f.pathTypes]]);
   return ["all", ...parts];
 }
+
+export type ChangeClass = "same" | "to_unknown" | "to_fails" | "to_meets";
+
+/**
+ * Classifies each segment by how its status under `current` differs from
+ * `baseline` (e.g. the v1 rule): unchanged, or now unknown / fails / meets.
+ */
+export function changeExpression(current: Criteria, baseline: Criteria): ExpressionSpecification {
+  return [
+    "let",
+    "now",
+    statusExpression(current),
+    "was",
+    statusExpression(baseline),
+    [
+      "case",
+      ["==", ["var", "now"], ["var", "was"]],
+      "same",
+      ["==", ["var", "now"], "unknown"],
+      "to_unknown",
+      ["==", ["var", "now"], "fails"],
+      "to_fails",
+      "to_meets",
+    ],
+  ];
+}
+
+/** Zoom-scaled line width; `emphasise` picks the wider scale per feature. */
+export function emphasisWidth(emphasise: ExpressionSpecification, base = 0.8, strong = 2.2): ExpressionSpecification {
+  const stops: Array<[number, number]> = [
+    [12, 0.5],
+    [15, 1.6],
+    [18, 3.6],
+  ];
+  return [
+    "interpolate",
+    ["linear"],
+    ["zoom"],
+    ...stops.flatMap(([z, w]) => [z, ["case", emphasise, w * strong, w * base] as ExpressionSpecification]),
+  ] as ExpressionSpecification;
+}

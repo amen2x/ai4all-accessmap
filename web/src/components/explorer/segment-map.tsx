@@ -9,8 +9,10 @@ import { createBaseMap, cssVar as css } from "@/lib/basemap";
 
 import { widthQuality, type Criteria, type Status } from "@/lib/criteria";
 import type { SegmentStore, StopsFile } from "@/lib/data";
-import { filterExpression, type SegmentFilter } from "@/lib/map-style";
+import { changeExpression, emphasisWidth, filterExpression, type SegmentFilter } from "@/lib/map-style";
+import { PRESETS } from "@/lib/criteria";
 
+const V1_CRITERIA = PRESETS.find((p) => p.id === "accessmap_v1")!.criteria;
 const QUALITY_CODE = { measured: 0, assumed: 1, imputed: 2, missing: 3 } as const;
 
 
@@ -58,7 +60,7 @@ export interface SegmentMapProps {
   stops: StopsFile;
   criteria: Criteria;
   filter: SegmentFilter;
-  colorBy: "status" | "evidence";
+  colorBy: "status" | "evidence" | "change";
   selected: number | null;
   onSelect: (id: number | null) => void;
   /** Changing this key re-fits the view to `fitBounds`. */
@@ -143,6 +145,16 @@ export function SegmentMap(props: SegmentMapProps) {
           },
           before,
         );
+        m.addLayer(
+          {
+            id: "seg-change",
+            type: "line",
+            source: "segments",
+            layout: { visibility: "none", "line-cap": "round" },
+            paint: { "line-width": lineWidth(1), "line-color": "#c9c4b6" },
+          },
+          before,
+        );
         for (const { id, status } of STATUS_LAYERS) {
           m.addLayer(
             {
@@ -201,7 +213,7 @@ export function SegmentMap(props: SegmentMapProps) {
         applyAll(m, latest.current);
       }
 
-      const clickable = [...STATUS_LAYERS.map((l) => l.id), "seg-evidence"];
+      const clickable = [...STATUS_LAYERS.map((l) => l.id), "seg-evidence", "seg-change"];
       created.on("click", (e) => {
         if (!map) return;
         const pad = 6;
@@ -295,8 +307,29 @@ function applyAll(m: MlMap, p: SegmentMapProps) {
     m.setLayoutProperty(id, "visibility", statusMode ? "visible" : "none");
     m.setFilter(id, filterExpression(p.criteria, p.filter, status));
   }
+  if (m.getLayer("seg-change")) {
+    const changeMode = p.colorBy === "change";
+    m.setLayoutProperty("seg-change", "visibility", changeMode ? "visible" : "none");
+    const change = changeExpression(p.criteria, V1_CRITERIA);
+    m.setPaintProperty("seg-change", "line-color", [
+      "match",
+      change,
+      "to_unknown",
+      css("--color-ink"),
+      "to_fails",
+      css("--color-fails"),
+      "to_meets",
+      css("--color-meets"),
+      "#c9c4b6",
+    ]);
+    m.setPaintProperty("seg-change", "line-width", emphasisWidth(["!=", change, "same"]));
+    const parts: ExpressionSpecification[] = [["boolean", true]];
+    if (p.filter.district !== null) parts.push(["==", ["get", "d"], p.filter.district]);
+    if (p.filter.pathTypes.length) parts.push(["in", ["get", "p"], ["literal", p.filter.pathTypes]]);
+    m.setFilter("seg-change", ["all", ...parts]);
+  }
   if (m.getLayer("seg-evidence")) {
-    m.setLayoutProperty("seg-evidence", "visibility", statusMode ? "none" : "visible");
+    m.setLayoutProperty("seg-evidence", "visibility", p.colorBy === "evidence" ? "visible" : "none");
     const parts: ExpressionSpecification[] = [["boolean", true]];
     if (p.filter.district !== null) parts.push(["==", ["get", "d"], p.filter.district]);
     if (p.filter.pathTypes.length) parts.push(["in", ["get", "p"], ["literal", p.filter.pathTypes]]);
