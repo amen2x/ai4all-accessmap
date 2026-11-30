@@ -157,6 +157,11 @@ def amsterdam_summary(segs: pd.DataFrame) -> dict[str, Any]:
                 for d in ("osdorp", "nieuwmarkt")
             },
         }
+    # Counts per measured profile (width cm | curb cm | crossing), for the segment checker.
+    w = segs["width"].mul(100).round().fillna(-1).astype(int)
+    c = segs["curb"].mul(100).round().fillna(-1).astype(int)
+    x = segs["is_crossing"].astype(int)
+    profiles = (w.astype(str) + "|" + c.astype(str) + "|" + x.astype(str)).value_counts().to_dict()
     rf_pred = (segs["rf_proba"] >= 0.5).astype(int)
     disagree = segs[rf_pred != segs["v1_label"]]
     quality = C.width_quality(segs["width_fill"]).value_counts().to_dict()
@@ -171,6 +176,7 @@ def amsterdam_summary(segs: pd.DataFrame) -> dict[str, Any]:
         "width_quality": quality,
         "curb_values": {f"{k:.2f}": int(v) for k, v in segs["curb"].value_counts().items()},
         "presets": presets,
+        "profiles": {k: int(v) for k, v in profiles.items()},
         "legacy_model": {
             "agreement_with_v1_rule": float((rf_pred == segs["v1_label"]).mean()),
             "disagreements": len(disagree),
