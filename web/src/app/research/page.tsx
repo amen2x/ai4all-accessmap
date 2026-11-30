@@ -117,7 +117,7 @@ export default function ResearchPage() {
                 its own pipeline, and results are compared side by side, never row by row.
               </p>
             </SectionHeading>
-            <div className="overflow-x-auto rounded-lg border border-rule bg-surface">
+            <div tabIndex={0} role="region" aria-label="Scrollable table" className="overflow-x-auto rounded-lg border border-rule bg-surface">
               <table className="w-full min-w-[640px] text-left text-sm">
                 <caption className="sr-only">Dataset comparison</caption>
                 <thead className="bg-sunken text-ink">
@@ -167,7 +167,7 @@ export default function ResearchPage() {
                   majority baseline. A tree with two splits on width and curb scores{" "}
                   <strong>{(P1.depth2_tree_accuracy * 100).toFixed(2)}%</strong>. These are the splits it learns:
                 </p>
-                <pre className="overflow-x-auto rounded-md bg-ink p-4 font-mono text-sm leading-relaxed text-white">{P1.depth2_tree_rules}</pre>
+                <pre tabIndex={0} aria-label="Code" className="overflow-x-auto rounded-md bg-ink p-4 font-mono text-sm leading-relaxed text-white">{P1.depth2_tree_rules}</pre>
                 <p className="text-sm text-ink-3">
                   The forest&apos;s few errors are segments with a missing width, which training silently filled with the
                   median (1.6 m).
@@ -269,7 +269,7 @@ export default function ResearchPage() {
                 not seen.
               </p>
             </SectionHeading>
-            <div className="overflow-x-auto rounded-lg border border-rule bg-surface">
+            <div tabIndex={0} role="region" aria-label="Scrollable table" className="overflow-x-auto rounded-lg border border-rule bg-surface">
               <table className="w-full min-w-[520px] text-sm">
                 <caption className="px-4 pt-3 text-left font-bold text-ink">H1 · Original Random Forest, reproduced (80/20 split)</caption>
                 <thead className="text-left text-ink-3">
@@ -335,7 +335,7 @@ export default function ResearchPage() {
                 seven methods on {fmtInt(R1.n_queries)} perturbed queries (typos, abbreviations, reordering, missing parts).
               </p>
             </SectionHeading>
-            <div className="overflow-x-auto rounded-lg border border-rule bg-surface">
+            <div tabIndex={0} role="region" aria-label="Scrollable table" className="overflow-x-auto rounded-lg border border-rule bg-surface">
               <table className="w-full min-w-[560px] text-sm">
                 <caption className="px-4 pt-3 text-left font-bold text-ink">R1 · Known-item search</caption>
                 <thead className="text-left text-ink-3">
@@ -388,7 +388,7 @@ export default function ResearchPage() {
             />
             <p className="text-sm text-ink-3">{R1.out_of_corpus.description} The negatives are synthetic, so the 0% figure is an upper bound on how well this works on real queries.</p>
 
-            <div className="overflow-x-auto rounded-lg border border-rule bg-surface">
+            <div tabIndex={0} role="region" aria-label="Scrollable table" className="overflow-x-auto rounded-lg border border-rule bg-surface">
               <table className="w-full min-w-[560px] text-sm">
                 <caption className="px-4 pt-3 text-left font-bold text-ink">R2 · What “similar address” means (top-5 neighbours)</caption>
                 <thead className="text-left text-ink-3">
@@ -447,7 +447,7 @@ export default function ResearchPage() {
                 the full suite took {Math.round(research.meta.runtime_s / 60)} minutes on a laptop CPU.
               </p>
             </SectionHeading>
-            <pre className="overflow-x-auto rounded-md bg-ink p-4 font-mono text-sm leading-relaxed text-white">{`pip install -e ".[geo,semantic,dev]"
+            <pre tabIndex={0} aria-label="Code" className="overflow-x-auto rounded-md bg-ink p-4 font-mono text-sm leading-relaxed text-white">{`pip install -e ".[geo,semantic,dev]"
 python -m pipeline.fetch_data        # Amsterdam GeoPackage (sha256-verified)
 python -m pipeline.build_web_data    # artifacts for this site + parity fixtures
 python -m pipeline.run_experiments   # P1–P3, H1–H2, R1–R2

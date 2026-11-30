@@ -812,10 +812,12 @@ def main(argv: list[str] | None = None) -> int:
     }
     res = _round(res)
     paths.METRICS.mkdir(parents=True, exist_ok=True)
-    (paths.METRICS / "experiments.json").write_text(json.dumps(res, indent=2), encoding="utf-8")
-    (paths.METRICS / "EXPERIMENTS.md").write_text(markdown(res), encoding="utf-8")
+    (paths.METRICS / "experiments.json").write_text(
+        json.dumps(res, indent=2), encoding="utf-8", newline="\n"
+    )
+    (paths.METRICS / "EXPERIMENTS.md").write_text(markdown(res), encoding="utf-8", newline="\n")
     (paths.WEB_DATA / "research.json").write_text(
-        json.dumps(res, separators=(",", ":")), encoding="utf-8"
+        json.dumps(res, separators=(",", ":")), encoding="utf-8", newline="\n"
     )
     print(
         f"[ok] wrote reports/metrics/experiments.json, EXPERIMENTS.md, web/public/data/research.json "

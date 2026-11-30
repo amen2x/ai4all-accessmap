@@ -3,7 +3,7 @@
  *
  * Design follows experiment R1 (see /research): trigram TF-IDF and BM25 both
  * saturate known-item recall on this corpus, ModernBERT adds nothing for
- * lookup while being ~20x slower, and the top score alone cannot tell an
+ * lookup while being 10-30x slower, and the top score alone cannot tell an
  * address that is in the dataset from one that is not (≈49% false accepts at
  * 95% recall). Combining the score with house-number agreement separates them
  * (AUC 0.999 on synthetic negatives), so every result carries a match type.
