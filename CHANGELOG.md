@@ -2,7 +2,46 @@
 
 All notable changes to AccessMap. Dates are 2026.
 
-## [2.0.0-dev] — unreleased (branch `feature/accessmap-v2`)
+## [2.1.0-dev] — unreleased (branch `feature/accessmap-v2`) — map-first, multi-source product
+
+### Added
+- Multi-source data platform:
+  - `accessmap/schema.py`, `regions.py`, `layers.py`, `coverage.py`.
+  - Sources in `accessmap/sources/`: OSM via Overpass, Project Sidewalk, SDOT and DC GIS inventories.
+  - Cached, polite HTTP in `sources/net.py`.
+  - `pipeline/build_regions.py` builds four curated regions (Amsterdam ×2, Seattle, Washington DC).
+- `/explore`:
+  - One map for every source, with feature details that carry evidence badges.
+  - Area analysis (150–800 m) with a keyboard list of the nearest documented barriers.
+  - Comparison of two spots and shareable URL state.
+  - Location search: coordinates, OSM gazetteer, explicit Nominatim lookup.
+  - Live OSM mode anywhere.
+- `/coverage` (static SVG hex maps) and `/methodology` (sources, evidence model, algorithms,
+  experiments, research archive).
+- Experiments (`pipeline/run_source_experiments.py`, `accessmap/agreement.py`,
+  `accessmap/street_model.py`):
+  - X1: cross-source agreement.
+  - X2: cross-city prediction of crowd-audited problems.
+- Tests:
+  - Offline source/agreement tests.
+  - Layer-codec and live-parser parity fixtures, the latter from real Overpass data.
+  - Style-spec validation of all map layers.
+  - e2e tests for explore, comparison, coverage and methodology.
+
+### Changed
+- The home page and navigation are reorganised around the product (Explore · Data coverage ·
+  Methodology · About). The v1 tools moved to the research archive; their URLs are unchanged.
+- README, CLAUDE.md, ARCHITECTURE.md, DEVELOPMENT.md, PROGRESS.md and ROADMAP.md now describe
+  the new direction.
+
+### Findings
+- Kerb documentation in OSM ranges from 2% (Osdorp-Midden) to 76% (DC Downtown) of crossings.
+- Sources agree on ramp presence only partly. Examples: κ 0.72 for OSM vs Project Sidewalk
+  in Seattle, and κ 0.04 for the DC inventory vs OSM. Quality grades barely correlate.
+- Street features do not predict crowd-audited problems in unseen cities beyond street length,
+  so no estimates are published.
+
+## [2.0.0-dev] — re-evaluation of v1 (branch `feature/accessmap-v2`)
 
 ### Added
 - `accessmap` Python package: three-state configurable criteria, PMR and Housing loaders

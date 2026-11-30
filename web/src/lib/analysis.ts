@@ -49,7 +49,20 @@ export interface AreaAnalysis {
   ramps: null | { presence: Tally; condition: Tally };
   sidewalks: null | { totalM: number; conditionM: Tally; narrowM: number };
   documentation: Share[];
+  /** Nearest documented barriers and problems, for keyboard access to map features. */
+  nearby: NearbyItem[];
 }
+
+export interface NearbyItem {
+  layer: "crossings" | "paths" | "barriers" | "ps" | "ramps";
+  index: number;
+  label: string;
+  distanceM: number;
+  lon: number;
+  lat: number;
+}
+
+export const NEARBY_LIMIT = 12;
 
 /** Segment lengths of a flat line whose midpoints fall within the circle. */
 function lineLengthWithin(c: Float64Array, lon: number, lat: number, r: number): number {
@@ -70,15 +83,16 @@ function lineNear(c: Float64Array, lon: number, lat: number, dLon: number, dLat:
   return false;
 }
 
-function eachPoint(layer: DecodedLayer | undefined, lon: number, lat: number, r: number, fn: (p: Props) => void) {
+function eachPoint(layer: DecodedLayer | undefined, lon: number, lat: number, r: number, fn: (p: Props, i: number, d: number) => void) {
   if (!layer) return;
   for (let i = 0; i < layer.props.length; i++) {
     const c = layer.coords[i];
-    if (distanceM(lon, lat, c[0], c[1]) <= r) fn(layer.props[i]);
+    const d = distanceM(lon, lat, c[0], c[1]);
+    if (d <= r) fn(layer.props[i], i, d);
   }
 }
 
-function eachLine(layer: DecodedLayer | undefined, lon: number, lat: number, r: number, fn: (p: Props, m: number) => void) {
+function eachLine(layer: DecodedLayer | undefined, lon: number, lat: number, r: number, fn: (p: Props, m: number, i: number) => void) {
   if (!layer) return;
   const dLat = (r / R / rad) * 1.2;
   const dLon = dLat / Math.max(0.2, Math.cos(lat * rad));
@@ -86,29 +100,35 @@ function eachLine(layer: DecodedLayer | undefined, lon: number, lat: number, r: 
     const c = layer.coords[i];
     if (!lineNear(c, lon, lat, dLon + 0.002, dLat + 0.002)) continue;
     const m = lineLengthWithin(c, lon, lat, r);
-    if (m > 0) fn(layer.props[i], m);
+    if (m > 0) fn(layer.props[i], m, i);
   }
 }
 
 export const NARROW_M = 0.9;
 const PS_PROBLEMS = new Set(["NoCurbRamp", "Obstacle", "SurfaceProblem", "NoSidewalk"]);
+const PS_PROBLEM_LABEL: Record<string, string> = { NoCurbRamp: "Missing curb ramp", Obstacle: "Obstacle", SurfaceProblem: "Surface problem", NoSidewalk: "No sidewalk" };
 
 export function analyzeArea(layers: RegionLayers, lon: number, lat: number, radiusM: number): AreaAnalysis {
   const crossings = { total: 0, kerbStatus: {} as Tally, tactile: {} as Tally, control: {} as Tally };
   const barriers = { count: 0, byType: {} as Tally };
   const places = { count: 0, wheelchair: {} as Tally };
   let elevators = 0;
-  eachPoint(layers.osm_points, lon, lat, radiusM, (p) => {
+  const nearby: NearbyItem[] = [];
+  const near = (layer: NearbyItem["layer"], index: number, label: string, d: number, c: Float64Array) =>
+    nearby.push({ layer, index, label, distanceM: d, lon: c[0], lat: c[1] });
+  eachPoint(layers.osm_points, lon, lat, radiusM, (p, i, d) => {
     switch (p.kind) {
       case "crossing":
         crossings.total++;
         bump(crossings.kerbStatus, p.kerb_status as string);
         bump(crossings.tactile, p.tactile as string | null);
         bump(crossings.control, p.control as string | null);
+        if (p.kerb_status === "raised") near("crossings", i, "Crossing with a raised kerb", d, layers.osm_points!.coords[i]);
         break;
       case "barrier":
         barriers.count++;
         bump(barriers.byType, p.barrier as string);
+        if (p.wheelchair === "no") near("barriers", i, `Barrier (${String(p.barrier).replace(/_/g, " ")}), tagged wheelchair=no`, d, layers.osm_points!.coords[i]);
         break;
       case "place":
         if (p.name) {
@@ -124,10 +144,15 @@ export function analyzeArea(layers: RegionLayers, lon: number, lat: number, radi
 
   const paths = { totalM: 0, byKind: {} as Tally, surfaceClassM: {} as Tally, smoothnessDocM: 0, widthDocM: 0, inclineDocM: 0, narrowM: 0 };
   const steps = { count: 0, ramp: {} as Tally };
-  eachLine(layers.osm_paths, lon, lat, radiusM, (p, m) => {
+  eachLine(layers.osm_paths, lon, lat, radiusM, (p, m, i) => {
     if (p.kind === "steps") {
       steps.count++;
       bump(steps.ramp, p.ramp_wheelchair as string | null);
+      if (p.ramp_wheelchair !== "yes") {
+        const c = layers.osm_paths!.coords[i];
+        const mid = Float64Array.of(c[Math.floor(c.length / 4) * 2], c[Math.floor(c.length / 4) * 2 + 1]);
+        near("paths", i, p.step_count ? `${p.step_count} steps, no documented ramp` : "Steps, no documented ramp", distanceM(lon, lat, mid[0], mid[1]), mid);
+      }
       return;
     }
     bump(paths.byKind, p.kind as string, m);
@@ -146,7 +171,9 @@ export function analyzeArea(layers: RegionLayers, lon: number, lat: number, radi
   if (layers.ps_labels) {
     ps = { labels: {}, disputed: 0, auditedM: 0, problemsBySeverity: {} };
     const acc = ps;
-    eachPoint(layers.ps_labels, lon, lat, radiusM, (p) => {
+    eachPoint(layers.ps_labels, lon, lat, radiusM, (p, i, d) => {
+      if (PS_PROBLEMS.has(p.label_type as string) && p.validation === "agreed")
+        near("ps", i, `${PS_PROBLEM_LABEL[p.label_type as string]} (crowd audit${p.severity ? `, severity ${p.severity}` : ""})`, d, layers.ps_labels!.coords[i]);
       if (p.validation === "disputed") {
         acc.disputed++;
         return;
@@ -161,7 +188,8 @@ export function analyzeArea(layers: RegionLayers, lon: number, lat: number, radi
   if (layers.ramps) {
     ramps = { presence: {}, condition: {} };
     const acc = ramps;
-    eachPoint(layers.ramps, lon, lat, radiusM, (p) => {
+    eachPoint(layers.ramps, lon, lat, radiusM, (p, i, d) => {
+      if (p.presence === "missing") near("ramps", i, "Corner without a curb ramp (city record)", d, layers.ramps!.coords[i]);
       bump(acc.presence, p.presence as string);
       if (p.presence === "present") bump(acc.condition, p.condition as string | null);
     });
@@ -189,7 +217,8 @@ export function analyzeArea(layers: RegionLayers, lon: number, lat: number, radi
     { key: "wheelchair", label: "Named places with wheelchair information", numerator: documented(places.wheelchair, places.count), denominator: places.count, unit: "count" },
   ];
 
-  return { center: [lon, lat], radiusM, crossings, paths, steps, barriers, places, elevators, ps, ramps, sidewalks, documentation };
+  nearby.sort((a, b) => a.distanceM - b.distanceM);
+  return { center: [lon, lat], radiusM, crossings, paths, steps, barriers, places, elevators, ps, ramps, sidewalks, documentation, nearby: nearby.slice(0, NEARBY_LIMIT) };
 }
 
 /** Side-by-side comparison rows for two analyses (shares are 0–1 or null when undefined). */

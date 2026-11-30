@@ -2,7 +2,7 @@
 
 import { StackedBar } from "@/components/charts";
 import { fmtInt } from "@/components/ui";
-import type { AreaAnalysis, Share, Tally } from "@/lib/analysis";
+import type { AreaAnalysis, NearbyItem, Share, Tally } from "@/lib/analysis";
 
 const n = (t: Tally, ...keys: string[]) => keys.reduce((s, k) => s + (t[k] ?? 0), 0);
 const km = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`);
@@ -34,7 +34,7 @@ function Fact({ value, label, tone = "neutral" }: { value: string; label: string
   );
 }
 
-export function AreaReport({ a, title }: { a: AreaAnalysis; title: string }) {
+export function AreaReport({ a, title, onFocus }: { a: AreaAnalysis; title: string; onFocus?: (item: NearbyItem) => void }) {
   const k = a.crossings.kerbStatus;
   const stepsNoRamp = a.steps.count - n(a.steps.ramp, "yes");
   const psProblems = a.ps ? n(a.ps.labels, "NoCurbRamp", "Obstacle", "SurfaceProblem", "NoSidewalk") : 0;
@@ -111,6 +111,29 @@ export function AreaReport({ a, title }: { a: AreaAnalysis; title: string }) {
               { key: "u", label: "Not assessed", value: Math.round(n(a.sidewalks.conditionM, "unknown")), tone: "unknown" },
             ]}
           />
+        </div>
+      )}
+
+      {onFocus && (
+        <div>
+          <h4 className="mb-1 text-sm font-bold">Nearest documented barriers</h4>
+          {a.nearby.length ? (
+            <ul className="divide-y divide-rule rounded-md border border-rule bg-surface">
+              {a.nearby.map((it) => (
+                <li key={`${it.layer}-${it.index}`}>
+                  <button type="button" onClick={() => onFocus(it)} className="flex w-full items-baseline gap-2 px-3 py-1.5 text-left text-sm hover:bg-sunken">
+                    <span className="text-fails" aria-hidden="true">
+                      ●
+                    </span>
+                    <span className="flex-1">{it.label}</span>
+                    <span className="font-mono text-xs text-ink-3">{Math.round(it.distanceM)} m</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-ink-3">No barriers are documented in this area. That is not the same as none existing.</p>
+          )}
         </div>
       )}
 

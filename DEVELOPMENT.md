@@ -14,6 +14,11 @@ python -m venv .venv
 pip install -e ".[geo,dev]"            # core + GeoPandas + pytest/ruff/mypy
 pip install -e ".[semantic]"           # optional: ModernBERT + FAISS for R1 experiments
 
+python -m pipeline.build_regions       # all sources for all curated regions -> web/public/data/regions/**
+                                       #   (HTTP responses cached in data/raw/cache/, git-ignored;
+                                       #    --refresh re-downloads OSM, --only <region-id> builds one)
+python -m pipeline.run_source_experiments  # X1 cross-source agreement, X2 cross-city prediction
+                                       #   -> reports/metrics/source_experiments.json, web/public/data/findings.json
 python -m pipeline.fetch_data          # data/raw/accessibility_dataset.gpkg (sha256-checked)
 python -m pipeline.build_web_data      # web/public/data/** + web/src/lib/__fixtures__/**
 python -m pipeline.run_experiments     # ~15 min on CPU; --no-semantic skips ModernBERT (much faster)
@@ -56,9 +61,27 @@ a code problem; CI on Linux is unaffected.
 | Address normalisation | `accessmap/retrieval/normalization.json` (edit here only) | copied to `web/src/lib/generated/` | `parity.test.ts` |
 | Trigram / BM25 | `accessmap/retrieval/lexical.py` | `web/src/lib/search.ts` | `parity.test.ts` |
 | Legacy RF | `accessmap/forest.py` | `web/src/lib/forest.ts` | `test_forest_export.py`, `parity.test.ts` |
+| Layer format | `accessmap/layers.py` | `web/src/lib/layers.ts` | `test_sources.py`, `explore.test.ts` (`layer_parity.json`) |
+| OSM normalisation + crossing units | `accessmap/schema.py`, `accessmap/sources/osm.py` | `web/src/lib/osm-live.ts` (live mode) | `osm-live.test.ts` (`osm_parse_parity.json`, real Overpass data) |
+| Vocabularies / evidence types | `accessmap/schema.py` | `web/src/lib/generated/schema.json` (generated) | — |
 
-After changing any of these, re-run `python -m pipeline.build_web_data` to refresh the
-fixtures, then both test suites.
+After changing any of these, re-run `python -m pipeline.build_web_data` (criteria, search,
+forest) or `python -m pipeline.build_regions` (layers, OSM parser) to refresh the fixtures,
+then both test suites.
+
+## Adding a region or source
+1. Add a `Region` to `accessmap/regions.py` (keep it to a few km² where sources overlap).
+2. If the city has an inventory, add a normaliser in `accessmap/sources/` that maps it into
+   the schema vocabularies (`accessmap/schema.py`, `inventories.CONDITIONS`), keeps
+   assessment dates, and drops removed/planned assets.
+3. Add its licence to `SOURCES` in `pipeline/build_regions.py` and `web/public/data/LICENSE.md`.
+4. `python -m pipeline.build_regions --only <id>`; check `/coverage` and `/explore`.
+
+## External services etiquette
+Pipeline requests go through `accessmap.sources.net.fetch_json`: on-disk cache, ≥1.5 s
+between requests per host, exponential backoff honouring `Retry-After`, a generic
+User-Agent, and no personal details. The browser calls Nominatim and Overpass only on an
+explicit user action.
 
 ## Conventions
 

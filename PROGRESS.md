@@ -2,71 +2,81 @@
 
 _Last updated: 2026-11-29 · branch `feature/accessmap-v2`_
 
+## Direction
+On 2026-11-29 the owner redirected the project. AccessMap is now a **map-first,
+multi-source accessibility-infrastructure product**, not a presentation of the original AI4ALL
+research (see CLAUDE.md, "Product direction"). The v1 research and the v2.0 re-evaluation
+remain available as a research archive.
+
 ## Current state (works end to end)
 
 | Area | State |
 |---|---|
-| Python pipeline | `fetch_data` → `build_web_data` → `run_experiments` all run from raw data. Clean counts match v1 (72,274 rows / 58,394 accessible). |
-| Web app | 7 static routes: `/`, `/amsterdam`, `/check`, `/addresses`, `/research`, `/about`, 404. `next build` succeeds; all routes prerendered. |
-| Tests | pytest 32 (+ doctests) · Vitest 51 · Playwright 14 (7 scenarios × desktop/mobile, axe-clean). |
-| CI | `.github/workflows/ci.yml` (Python lint/tests, web lint/typecheck/test/build, e2e). **First run on GitHub: all 3 jobs green**, including real-data tests (Kaggle fetch succeeded on the runner). |
-| Deployment | Prepared for Vercel (root `web/`, static, no env vars). **Not deployed.** |
+| Data platform | `pipeline.build_regions` fetches OSM (Overpass), Project Sidewalk, SDOT and DC GIS for 4 curated regions (Amsterdam ×2, Seattle, Washington DC), normalises them into one schema with evidence types, and writes one layer file per source per region plus H3 coverage and a gazetteer. Runs in ~40 s from cache. |
+| Experiments | `pipeline.run_source_experiments`: X1 cross-source agreement (all regions), X2 cross-city prediction (9,469 audited edges, 10 cities). Results in `reports/metrics/SOURCE_EXPERIMENTS.md` and `web/public/data/findings.json`. |
+| Web app | Routes `/` (product home), `/explore` (map, details, area analysis, comparison, search, live OSM mode), `/coverage`, `/methodology`, `/about`, plus archive routes `/amsterdam`, `/check`, `/addresses`, `/research`. All static. |
+| Tests | pytest 69 incl. doctests (offline source/agreement tests included) · Vitest 85 (layer-codec parity, live-parser parity on real Overpass data, style-spec validation of every map layer, search, analysis, URL state) · Playwright 22 (11 scenarios × desktop/mobile) incl. explore, comparison, coverage, methodology, all axe-clean. |
+| CI | Python lint/tests; web lint/typecheck/test/build; e2e. |
+| Deployment | Prepared for Vercel (root `web/`, static). **Not deployed.** |
 
-## Milestones and commits
+## Milestones (direction change onward)
 
-| Milestone | Commit(s) |
+| Milestone | Commit |
 |---|---|
-| Python package, criteria, retrieval, pipeline | `9e4e3fd` |
-| Experiment suite + results | `5579807` |
-| Web app (explorer, checker, search, research, about) | `9cb669c` |
-| Docs, e2e tests, CI, accessibility fixes | `61748e3` (pushed) |
-| Change-vs-v1 map mode, sidewalk-area context | `4df7371` |
-| README screenshots, docs refresh | `4be2313` (pushed, CI green) |
-| Bootstrap confidence intervals | latest commit |
+| Multi-source regional data platform | `ad17d7c` |
+| Map-first explorer, area analysis, comparison, search, live OSM mode, coverage page | `44e3977` |
+| Methodology, X1/X2 experiments, keyboard list of nearby barriers, docs | latest commit |
+
+## New results (2026-11-29)
+- **Documentation varies enormously.** OSM has kerb information for 76% of crossings in DC
+  Downtown, 74% in Seattle Capitol Hill, 36% in Nieuwmarkt and 2% in Osdorp-Midden.
+- **X1 sources disagree in instructive ways (10 m matching).**
+  - Seattle: OSM and Project Sidewalk agree substantially on ramp presence (κ 0.72). Both
+    agree less with the city inventory (κ 0.33 / 0.11).
+  - DC: OSM calls 85 of 87 inventory "missing ramp" corners step-free (κ 0.04). The
+    inventory is from 2016.
+  - Ramp quality barely correlates across sources (Spearman 0.13).
+  - Amsterdam: only 0.7% of surveyed crossings have an OSM kerb nearby, and 71% of OSM
+    "flush" kerbs measure 6–8 cm in the survey.
+- **X2 is mostly negative.** Unseen-city AUC is 0.59–0.65 and mostly explained by street
+  length (exposure). Only missing curb ramps beat the length-only baseline (+0.034).
+  Calibration is worse than the base rate out of city because prevalence ranges 33–79%.
+  Labels also track audit effort (user count alone gives AUC 0.70). **Decision:** no
+  predicted probabilities are published on the map.
 
 ## Important technical decisions
-- **Static-first.** No inference server. The criteria, search and legacy forest run in the
-  browser, each tested against Python outputs. Rationale and when to revisit: ARCHITECTURE.md.
-- **Three-state criteria** with source-traceable presets. Widths are category lower bounds,
-  so threshold options snap to category edges (plus the v1 0.9 m).
-- **Hybrid lexical search** (trigram + BM25, RRF) with house-number-aware match classes,
-  chosen from experiment R1/R1b.
-- **Derived Amsterdam data is committed** (CC BY-NC-SA 4.0, attribution in
-  `web/public/data/LICENSE.md`); raw data is not.
-
-## Verified findings (from `reports/metrics/EXPERIMENTS.md`)
-- P1: RF 99.97% = depth-2 tree 99.97% (rule reconstruction); the 4 errors all have missing width.
-- P2/P3: context features reach AUC ~0.75 only via dataset-assembly structure; measured
-  sidewalks AUC 0.50 under all splits.
-- H1 reproduced exactly; H2 location-kNN AUC 0.675 → 0.502 under state holdout.
-- R1: lexical methods saturate; ModernBERT 10–30× slower with no gain. R1b: house-number
-  check → 0% false accepts on synthetic out-of-corpus queries (vs ~49%).
-- 95% bootstrap CIs (`pipeline.bootstrap_ci`, fold-wise): random splits exclude 0.5
-  (location 0.675 [0.656, 0.693]); every held-out interval includes it (location
-  0.502 [0.472, 0.535], ModernBERT 0.518 [0.498, 0.540], P3 0.502 [0.493, 0.512]).
-  Pooled out-of-fold AUC is misleading under spatial folds (P3 pooled 0.437) and is kept
-  only as a diagnostic.
+- **Small curated regions + live mode** instead of whole cities: sources can be cross-checked
+  where they overlap, the static bundle stays small, and OSM-only live mode covers the rest.
+- **One file per source per region** keeps licences separable (ODbL / CC0 / CC BY / PD / NC-SA).
+- **Columnar `accessmap-layer/1` format** with one decoder. Python and TypeScript are
+  parity-tested.
+- **Crossing units** combine OSM's kerb-tagging conventions. Any raised kerb ⇒ raised; no
+  evidence ⇒ undocumented.
+- **Search:** coordinates → local OSM gazetteer (hybrid trigram/BM25) → Nominatim only on
+  explicit request (policy: no autocomplete). ModernBERT was not carried over (no accuracy gain
+  in v2.0's benchmark).
+- **No server yet.** Revisit for city-scale coverage (vector tiles), scheduled refreshes, or
+  heavier geocoding.
 
 ## Known issues
 - Vitest must run from an upper-case drive path on Windows (see DEVELOPMENT.md).
-- `next build` warns that `next/font` has no fallback metrics for Atkinson; fallback
-  adjustment is disabled explicitly (minor layout shift while the font loads).
-- The OpenFreeMap basemap style logs third-party filter warnings in the console (harmless).
-- Address index is built on the main thread (~6.4k docs). Fast on desktop; not yet profiled
-  on low-end phones.
+- Overpass can take 30–60 s for live mode when public servers are busy. Mirrors are tried in turn.
+- The OpenFreeMap basemap occasionally times out (6 s). The app falls back to a plain
+  background with data layers intact.
+- X1 nearest-neighbour matching can pair the wrong corner at complex intersections. OSM and
+  Project Sidewalk may not be independent in Seattle.
+- X2 features use Project Sidewalk street fields and network geometry only. OSM tags were not
+  fetched for the X2 cities.
 - The repository has no source-code licence file; that decision belongs to the team and the owner.
-- The explorer is not axe-scanned on mobile in e2e (map overlay layout); it is scanned on desktop.
-- `sidewalk_id` groups a sidewalk *area* (a polygon with its own small network), so the
-  sidewalk context reports counts and lengths only, not whether a failing stretch blocks passage.
-
-## Performance (measured, desktop, Node 24)
-Address index build incl. JSON parse 157 ms; search 1.5 ms/query; segment decode 65 ms;
-criteria on all 72,224 segments 5 ms. Expect roughly 4–6× slower on low-end phones, still
-acceptable behind the loading skeleton, so no Web Worker yet.
 
 ## Next steps (highest value first)
-1. With owner approval: Vercel preview deployment of `web/` (root directory `web`).
-2. Lighthouse audit on a real deployment (performance/accessibility), then fix findings.
-3. Research depth: calibration plots for the P2 context models.
-4. Explorer: a "compare any two criteria sets" mode (generalise the v1 change view).
-5. Profile on a low-end Android device; move index building to a Web Worker if needed.
+1. **More regions with authoritative inventories** (e.g. NYC pedestrian-ramp survey with
+   measured slopes; Chicago/Pittsburgh with Project Sidewalk), keeping regions small.
+2. **Slope:** derive sidewalk grade from AHN (NL, CC0) and USGS 3DEP (US, PD) as a *derived*
+   attribute; validate against Project Sidewalk `mean_grade` and SDOT cross-slope.
+3. **X2 follow-up:** sidewalk-level features (OSM surface/width/kerb tags, slope, imagery
+   dates) and effort-aware labels; publish estimates only if they beat baselines out of city
+   and calibrate.
+4. **Source-disagreement layer** in the explorer: highlight corners where sources conflict
+   (from X1 matches), as a to-verify list for mappers and cities.
+5. With owner approval: Vercel preview deployment; then Lighthouse and low-end device profiling.

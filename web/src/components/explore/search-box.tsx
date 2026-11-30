@@ -29,21 +29,28 @@ type Status = "idle" | "loading" | "ready" | "error";
 function useGazetteers(regions: RegionMeta[], activeRegion: string | null, enabled: boolean) {
   const [entries, setEntries] = useState<GazEntry[] | null>(null);
   const [status, setStatus] = useState<Status>("idle");
+  const [attempt, setAttempt] = useState(0);
+  const started = useRef(-1);
+  const mounted = useRef(true);
   useEffect(() => {
-    if (!enabled || status !== "idle") return;
-    let cancelled = false;
-    queueMicrotask(() => !cancelled && setStatus("loading"));
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    // Start once per attempt; status changes must not cancel the in-flight load.
+    if (!enabled || started.current === attempt) return;
+    started.current = attempt;
+    queueMicrotask(() => mounted.current && setStatus("loading"));
     Promise.all(regions.map((r) => loadLayer(layerUrl(r.id, "gazetteer")).then((l) => (l ? gazetteerEntries(l, r.id) : []))))
       .then((lists) => {
-        if (cancelled) return;
+        if (!mounted.current) return;
         setEntries(lists.flat());
         setStatus("ready");
       })
-      .catch(() => !cancelled && setStatus("error"));
-    return () => {
-      cancelled = true;
-    };
-  }, [enabled, regions, status]);
+      .catch(() => mounted.current && setStatus("error"));
+  }, [enabled, regions, attempt]);
 
   const named = useMemo(() => (entries ? new Gazetteer(entries.filter((e) => e.kind !== "address")) : null), [entries]);
   const addressCache = useRef(new Map<string, Gazetteer>());
@@ -57,7 +64,7 @@ function useGazetteers(regions: RegionMeta[], activeRegion: string | null, enabl
     }
     return g;
   };
-  return { status, named, addresses, activeRegion, retry: () => setStatus("idle") };
+  return { status, named, addresses, activeRegion, retry: () => setAttempt((a) => a + 1) };
 }
 
 const MATCH_NOTE: Record<string, string | null> = {

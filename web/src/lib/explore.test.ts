@@ -138,6 +138,19 @@ describe("analyzeArea", () => {
     expect(a.paths.narrowM).toBeCloseTo(a.paths.totalM);
   });
 
+  it("lists the nearest documented barriers, nearest first, for keyboard access", () => {
+    const points = pointLayer([
+      [lon + 0.002, lat, { kind: "crossing", kerb_status: "raised", tactile: null, control: null }],
+      [lon + 0.0005, lat, { kind: "barrier", barrier: "bollard", wheelchair: "no" }],
+      [lon - 0.0005, lat, { kind: "barrier", barrier: "gate", wheelchair: null }], // not tagged as a barrier to wheelchairs
+      [lon + 0.0003, lat, { kind: "crossing", kerb_status: "step_free", tactile: null, control: null }],
+    ]);
+    const a = analyzeArea({ osm_points: points }, lon, lat, 300);
+    expect(a.nearby.map((n) => n.layer)).toEqual(["barriers", "crossings"]);
+    expect(a.nearby[0].index).toBe(1);
+    expect(a.nearby[0].distanceM).toBeLessThan(a.nearby[1].distanceM);
+  });
+
   it("distanceM is haversine", () => {
     expect(distanceM(0, 0, 0, 1)).toBeCloseTo(111_195, -1);
   });

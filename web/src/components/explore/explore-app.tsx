@@ -324,7 +324,16 @@ function ExploreReady({ index }: { index: RegionsIndex }) {
           )}
 
           {status === "loading" && ui.at && <Skeleton className="h-48" />}
-          {analysisA && !analysisB && <AreaReport a={analysisA} title="Area summary" />}
+          {analysisA && !analysisB && (
+            <AreaReport
+              a={analysisA}
+              title="Area summary"
+              onFocus={(it) => {
+                update({ sel: { layer: it.layer, index: it.index } });
+                setFlyTo({ center: [it.lon, it.lat], zoom: 18.5, key: Date.now() });
+              }}
+            />
+          )}
           {analysisA && analysisB && <Comparison a={analysisA} b={analysisB} />}
 
           <LayerSection ui={ui} enabled={enabled} available={available} toggle={toggleLayer} setPathColor={(m) => update({ pathColor: m })} />

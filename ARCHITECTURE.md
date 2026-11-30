@@ -25,8 +25,48 @@
                         └──────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-All seven routes prerender as static HTML (`○` in `next build`). There is no runtime server
+All routes prerender as static HTML (`○` in `next build`). There is no runtime server
 code, database, or authentication.
+
+## Multi-source platform (v2 product)
+
+```
+ Overpass (ODbL) ─────────┐
+ Project Sidewalk (CC0) ──┤  accessmap.sources.*  ──▶ accessmap.schema (common vocabularies,
+ SDOT ArcGIS (PD) ────────┤  (net.fetch_json: disk     evidence types, tag parsers)
+ DC GIS ArcGIS (CC BY) ───┤   cache, backoff, 1.5 s        │
+ PMR GeoPackage (NC-SA) ──┘   per host)                     ▼
+                                     crossing units · H3 coverage · gazetteer · agreement (X1/X2)
+                                                            │
+                         pipeline.build_regions ─▶ web/public/data/regions/<id>/<source>.json
+                                                   (accessmap-layer/1, one file per source+licence)
+                                                            │
+                     ┌──────────────────── browser ─────────▼────────────────────────────────┐
+                     │ layers.ts decode → MapLibre GeoJSON sources (styles + legends from     │
+                     │ explore-layers.ts) · analysis.ts (radius summaries, comparison) ·      │
+                     │ location-search.ts (coords → gazetteer → Nominatim on demand) ·        │
+                     │ osm-live.ts (Overpass on demand → same normaliser → same layers)       │
+                     └────────────────────────────────────────────────────────────────────────┘
+```
+
+Decisions:
+
+- **Regions are small and curated.** A few km² where independent sources overlap, so they can
+  be validated against each other. Live mode covers everywhere else with OSM only. That keeps
+  the static bundle small: about 1–2.5 MB raw per region, loaded only when the region is opened.
+- **One file per source per region.** Licences (ODbL, CC0, CC BY, public domain, CC BY-NC-SA)
+  stay separable, and attribution is exact.
+- **Columnar layer format** (`accessmap-layer/1`). Enums become indices, numbers become scaled
+  integers, and coordinates become microdegrees (delta-encoded for lines). One generic decoder
+  replaces per-dataset parsers, and Python decodes the same files for parity tests.
+- **Crossing units** turn OSM's several kerb-tagging conventions into one status per crossing.
+  The raw kerbs remain available.
+- **No server.** Analysis over a region (≤10k features) is a linear scan taking milliseconds,
+  and the gazetteer index is split (global names, plus addresses per region) to keep
+  indexing off the critical path. A tile server or API is warranted only when regions grow to
+  whole cities.
+- **When to add a backend:** city-scale coverage (vector tiles, e.g. PMTiles built by the
+  pipeline), scheduled source refreshes, or server-side geocoding beyond Nominatim's policy.
 
 ## Key decisions
 

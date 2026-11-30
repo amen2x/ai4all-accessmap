@@ -1,42 +1,49 @@
 # Roadmap
 
-Prioritised from the v2 audit (Nov 2026). ✅ done · 🔄 in progress · ⏳ planned · 💤 deferred
+Revised 2026-11-29 after the owner's change of direction. AccessMap is a map-first,
+multi-source accessibility-infrastructure product. ✅ done · 🔄 in progress · ⏳ planned · 💤 deferred
 
-## Milestone 1 — Foundation and honest re-evaluation ✅
-- ✅ Python package + checksum-verified pipeline reproducing v1 cleaning exactly
-- ✅ Three-state, configurable criteria replacing the binary label
-- ✅ Experiment suite: rule reconstruction, context-only prediction under spatial and
-  cross-district holdouts, Housing replication, geographic leakage, retrieval benchmark,
-  out-of-corpus detection, neighbour semantics
-- ✅ Portable JSON export of the legacy forest with parity tests
+## Milestones 1–3 (v2.0: foundation, re-evaluation of v1, delivery) ✅
+- ✅ Python package, checksum-verified pipeline, three-state criteria, experiment suite
+  (rule reconstruction, geographic leakage, retrieval benchmark, bootstrap CIs)
+- ✅ Static Next.js app, design system, CI, e2e + axe tests
+- ⏳ Vercel preview deployment and Lighthouse pass (need owner approval)
 
-## Milestone 2 — Product ✅
-- ✅ Static Next.js app with design system (Atkinson Hyperlegible, CVD-safe status palette)
-- ✅ Amsterdam explorer (live criteria on 72k segments, table view, share, export)
-- ✅ Segment checker (criteria, real-data profile counts, legacy model comparison)
-- ✅ US address search (hybrid lexical, match classification, coverage)
-- ✅ Research and About pages generated from pipeline outputs
+## Milestone 4 — Multi-source data platform ✅
+- ✅ Common schema with evidence types; tag parsers; missing values stay unknown
+- ✅ Sources: OSM (Overpass, mirrors), Project Sidewalk v3, SDOT ramps + sidewalks, DC GIS ramps,
+  Amsterdam PMR; cached, polite HTTP
+- ✅ Crossing units (combined kerb evidence); H3 coverage grid; OSM gazetteer
+- ✅ Four curated regions; one file per source per region (separable licences)
 
-## Milestone 3 — Quality and delivery 🔄 (only deployment-dependent items remain)
-- ✅ Playwright end-to-end smoke tests + axe accessibility scans (desktop + mobile)
-- ✅ GitHub Actions CI (Python lint/tests; web lint/typecheck/test/build; e2e), green on first run
-- ⏳ Lighthouse pass (performance, accessibility) and fixes
-- ⏳ Vercel preview deployment (needs owner approval)
+## Milestone 5 — Map-first product ✅
+- ✅ `/explore`: all sources on one map, details with evidence badges, area analysis,
+  comparison, shareable URLs, keyboard list of nearby barriers
+- ✅ Search: coordinates, local gazetteer (hybrid lexical), explicit Nominatim lookup
+- ✅ Live OSM mode anywhere (browser parser, parity-tested)
+- ✅ `/coverage`, `/methodology` (incl. research archive), product home page
 
-## Milestone 4 — Depth (candidates, in priority order)
-- ✅ Explorer: sidewalk-area context (group segments by `sidewalk_id`) in the detail panel
-- ✅ Explorer: change-vs-v1 view (segments whose status changes)
-- ⏳ Explorer: generalise to comparing any two criteria sets
-- ⏳ Data-quality layer for crossings by source (curb data vs OSM vs Project Sidewalk)
-- ✅ Research: fold-wise bootstrap 95% CIs for the headline AUC comparisons
-- ⏳ Research: calibration plots for the context models
-- ⏳ Move address-index construction to a Web Worker if low-end devices show jank
-- 💤 Optional FastAPI service for free-text semantic search. Deferred: R1 shows no accuracy
-  gain for lookup, and it would need paid or container hosting.
-- 💤 New datasets (e.g. Project Sidewalk city exports, OpenSidewalks). Must be evaluated for
-  licence and schema compatibility, and kept as separate pipelines, never merged silently.
+## Milestone 6 — New experiments ✅ (first round)
+- ✅ X1 cross-source agreement (κ, barrier recall/precision, radius sensitivity, quality, tactile)
+- ✅ X2 cross-city prediction of crowd-audited problems (random / spatial / leave-one-city-out,
+  baselines incl. length-only, calibration, audit-effort analysis). Mostly negative; no estimates
+  published.
+
+## Milestone 7 — Depth (next, in priority order)
+- ⏳ More regions with authoritative data (NYC ramp survey; Chicago, Pittsburgh)
+- ⏳ Derived slope from elevation models (AHN, 3DEP), validated against PS grade and SDOT cross-slope
+- ⏳ Source-disagreement layer ("to verify" corners) from X1 matches
+- ⏳ X2 follow-up with sidewalk-level features and effort-aware labels
+- ⏳ Data freshness indicators (OSM edit dates, imagery dates) in details and coverage
+- ⏳ Web Worker for gazetteer indexing if low-end devices show jank
+
+## Deferred / needs approval
+- 💤 Backend (vector tiles / API) — only when regions grow to whole cities
+- 💤 Accessible routing — the networks are incomplete and unvalidated (X1). Revisit only with
+  validated, connected sidewalk graphs, and present it as experimental analysis.
+- 💤 Public deployment — needs owner approval
 
 ## Explicit non-goals
-- Accessible routing or "safe route" recommendations: the network is incomplete and
-  unvalidated.
-- Predicting US sidewalk condition: no signal survives geographic holdout.
+- Route recommendations or "safe route" claims.
+- Treating missing data as accessible or inaccessible.
+- Merging sources into one opaque score.

@@ -72,6 +72,17 @@ test("coverage page shows every region with its gaps", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("methodology renders sources, experiments and the research archive", async ({ page }) => {
+  const errors = trackErrors(page);
+  await page.goto("/methodology");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("How AccessMap knows");
+  await expect(page.getByRole("heading", { name: /X1 · How far do independent sources agree/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /X2 · Can open street data predict/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Amsterdam PMR explorer/ })).toBeVisible();
+  await expectNoSeriousA11yViolations(page);
+  expect(errors).toEqual([]);
+});
+
 test("explorer: presets change counts, table selects a segment, URL is shareable", async ({ page, isMobile }) => {
   const errors = trackErrors(page);
   await page.goto("/amsterdam");
