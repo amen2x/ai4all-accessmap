@@ -13,7 +13,7 @@ dependencies = [
 
 [project.optional-dependencies]
 # Reading the raw Amsterdam GeoPackage and exporting map geometry.
-geo = ["geopandas>=1.0", "pyogrio>=0.9", "shapely>=2.0"]
+geo = ["geopandas>=1.0", "pyogrio>=0.9", "shapely>=2.0", "h3>=4.1", "requests>=2.31"]
 # Live semantic query embedding (ModernBERT). Heavy: pulls in PyTorch.
 semantic = ["sentence-transformers>=3.0", "faiss-cpu>=1.8"]
 api = ["fastapi>=0.115", "uvicorn>=0.30", "pydantic>=2.7"]

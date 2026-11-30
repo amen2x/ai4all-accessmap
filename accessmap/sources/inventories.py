@@ -1,0 +1,191 @@
+"""Municipal asset inventories served from ArcGIS REST endpoints.
+
+* Seattle (SDOT): curb ramps (incl. corners recorded as having *no* ramp) and
+  sidewalks with condition, width, surface and cross-slope. Seattle Open Data;
+  public domain dedication per the city's open data policy.
+* Washington, DC (DC GIS): ADA curb-ramp points with condition (incl. "Missing"
+  and "Non-Compliant"), inspected 2016. CC BY 4.0 via opendata.dc.gov.
+
+Inventories are authoritative for *what the city recorded at assessment time*;
+assessment dates are kept and shown because conditions change.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+from typing import Any
+
+from accessmap.regions import Region
+from accessmap.sources.net import fetch_json
+
+SDOT = "https://services.arcgis.com/ZOyb2t4B0UYuYNYH/ArcGIS/rest/services"
+SDOT_RAMPS = f"{SDOT}/Curb_Ramps_CDL/FeatureServer/0/query"
+SDOT_SIDEWALKS = f"{SDOT}/Sidewalks_CDL/FeatureServer/0/query"
+DC_RAMPS = "https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Transportation_ADA_WebMercator/MapServer/3/query"
+
+CONDITIONS = ["excellent", "good", "fair", "poor", "very_poor", "non_compliant"]
+RAMP_PRESENCE = ["present", "missing"]
+_SDOT_SURFACE = {
+    "PCC": "concrete",
+    "AC": "asphalt",
+    "AC/PCC": "asphalt",
+    "BR": "bricks",
+    "PVCC": "concrete",
+    "UIMPRV": "unpaved",
+}
+_SDOT_SURFACE_CLASS = {
+    "concrete": "smooth",
+    "asphalt": "smooth",
+    "bricks": "paving_stones",
+    "unpaved": "unpaved",
+}
+
+
+def query_bbox(
+    namespace: str, url: str, region: Region, *, page: int = 2000, out_fields: str = "*"
+) -> list[dict[str, Any]]:
+    """All features intersecting the region's bbox, paging with resultOffset."""
+    feats: list[dict[str, Any]] = []
+    offset = 0
+    while True:
+        params = {
+            "where": "1=1",
+            "geometry": region.lonlat_bbox(),
+            "geometryType": "esriGeometryEnvelope",
+            "inSR": 4326,
+            "spatialRel": "esriSpatialRelIntersects",
+            "outSR": 4326,
+            "outFields": out_fields,
+            "orderByFields": "OBJECTID",
+            "resultOffset": offset,
+            "resultRecordCount": page,
+            "f": "geojson",
+        }
+        body = fetch_json(namespace, url, params=params)
+        batch = body.get("features", [])
+        feats.extend(batch)
+        more = body.get("exceededTransferLimit") or (body.get("properties") or {}).get(
+            "exceededTransferLimit"
+        )
+        if not batch or not more:
+            return feats
+        offset += len(batch)
+
+
+def _date(ms: Any) -> str | None:
+    try:
+        v = int(ms)
+    except (TypeError, ValueError):
+        return None
+    if v <= 0:
+        return None
+    return dt.datetime.fromtimestamp(v / 1000, tz=dt.UTC).date().isoformat()
+
+
+def _blank(v: Any) -> bool:
+    return v is None or (isinstance(v, str) and not v.strip())
+
+
+def _inches_to_m(v: Any, lo: float = 6, hi: float = 400) -> float | None:
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        return None
+    return round(x * 0.0254, 2) if lo <= x <= hi else None
+
+
+def sdot_ramps(region: Region) -> list[dict[str, Any]]:
+    out = []
+    for f in query_bbox("sdot", SDOT_RAMPS, region):
+        p, g = f["properties"], f.get("geometry")
+        no_ramp = p.get("CATEGORY") == "NORAMP"
+        # A NORAMP corner has no installed asset, so its status is blank (or PLANNED when a
+        # ramp is programmed). Ramps must be in service; removed/planned ramps are not on the ground.
+        if not g or (no_ramp and p.get("CURRENT_STATUS") == "REMOVED"):
+            continue
+        if not no_ramp and p.get("CURRENT_STATUS") not in ("INSVC", "PLNRECON"):
+            continue
+        cond = (p.get("CONDITION") or "").strip().lower() or None
+        out.append(
+            {
+                "id": p.get("UNITID"),
+                "lon": g["coordinates"][0],
+                "lat": g["coordinates"][1],
+                "presence": "missing" if no_ramp else "present",
+                "condition": cond if cond in CONDITIONS else None,
+                "tactile": {"Y": "yes", "N": "no"}.get(p.get("DETWARN_EXISTS")),
+                "width_m": _inches_to_m(p.get("RAMP_WIDTH"), lo=12, hi=200),
+                "style": None if _blank(p.get("STYLE")) else p["STYLE"].strip(),
+                "assessed": _date(p.get("ASSESSMENT_DATE")) or _date(p.get("VERIFICATION_DATE")),
+                "intersection": None
+                if _blank(p.get("INT_UNITDESC"))
+                else p["INT_UNITDESC"].strip().title(),
+            }
+        )
+    return out
+
+
+def sdot_sidewalks(region: Region) -> list[dict[str, Any]]:
+    out = []
+    for f in query_bbox("sdot", SDOT_SIDEWALKS, region):
+        p, g = f["properties"], f.get("geometry")
+        if not g or p.get("CURRENT_STATUS") != "INSVC":
+            continue
+        lines = (
+            [g["coordinates"]]
+            if g["type"] == "LineString"
+            else g["coordinates"]
+            if g["type"] == "MultiLineString"
+            else []
+        )
+        cond = (p.get("CONDITION") or "").strip().lower().replace("-", "_") or None
+        surface = _SDOT_SURFACE.get((p.get("SURFTYPE") or "").strip())
+        try:
+            cross = float(p.get("PRIMARYCROSSSLOPE"))
+            cross = round(cross, 1) if 0 < cross < 30 else None
+        except (TypeError, ValueError):
+            cross = None
+        for line in lines:
+            if len(line) < 2:
+                continue
+            out.append(
+                {
+                    "id": p.get("UNITID"),
+                    "condition": cond if cond in CONDITIONS else None,
+                    "width_m": _inches_to_m(p.get("SW_WIDTH"), lo=12, hi=400),
+                    "surface": surface,
+                    "surface_class": _SDOT_SURFACE_CLASS.get(surface) if surface else None,
+                    "cross_slope_pct": cross,
+                    "incomplete": p.get("SWINCOMPLETEYN") == "Y",
+                    "assessed": _date(p.get("CONDITION_ASSESSMENT_DATE")),
+                    "description": None
+                    if _blank(p.get("UNITDESC"))
+                    else p["UNITDESC"].strip().title(),
+                    "geom": [(c[0], c[1]) for c in line],
+                }
+            )
+    return out
+
+
+def dc_ramps(region: Region) -> list[dict[str, Any]]:
+    out = []
+    for f in query_bbox("dcgis", DC_RAMPS, region, page=1000):
+        p, g = f["properties"], f.get("geometry")
+        if not g:
+            continue
+        raw = (p.get("CONDITION") or "").strip().lower().replace("-", "_")
+        out.append(
+            {
+                "id": p.get("GIS_ID"),
+                "lon": g["coordinates"][0],
+                "lat": g["coordinates"][1],
+                "presence": "missing" if raw == "missing" else "present",
+                "condition": raw if raw in CONDITIONS else None,
+                "tactile": None,
+                "width_m": None,
+                "style": None,
+                "assessed": str(p["YEAR_INSPECTED"]) if p.get("YEAR_INSPECTED") else None,
+                "intersection": None,
+            }
+        )
+    return out

@@ -25,3 +25,23 @@ Eight "Data for Everyone"), re-published on Kaggle
 (`peacehegemony/housing-and-accessibility`) with a CC0 public-domain
 dedication. The 768-dimensional ModernBERT embeddings were reduced to
 precomputed nearest-neighbour lists.
+
+## `regions/` — one licence per source file
+
+Each region folder (`regions/<id>/`) holds one file per source. Every file's
+`source` field names its licence. Files from different sources are never
+merged, so each can be reused under its own terms.
+
+| File | Source | Licence |
+|---|---|---|
+| `osm_paths.json`, `osm_points.json`, `gazetteer.json` | © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors | [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). These are Derivative Databases, released under ODbL. |
+| `ps_labels.json`, `ps_streets.json` | [Project Sidewalk](https://projectsidewalk.org), University of Washington Makeability Lab (Saha et al., CHI 2019) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Pseudonymous user IDs are removed. |
+| `seattle-*/ramps.json`, `seattle-*/sidewalks.json` | City of Seattle, SDOT asset inventory | Public domain under the Seattle Open Data policy |
+| `washington-dc-*/ramps.json` | Government of the District of Columbia, DC GIS (ADA curb ramps, inspected 2016) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `coverage.json`, `index.json` | AccessMap statistics computed from the files above | Same terms as the most restrictive input in that region (ODbL; CC BY-NC-SA 4.0 for Amsterdam PMR coverage counts) |
+
+Changes made by AccessMap:
+
+- OSM tags are normalised into a common schema (`accessmap/schema.py`), and crossing kerb evidence is combined into crossing units.
+- Inventory and audit records are filtered to the region's bounding box. Removed and planned assets are dropped.
+- Coordinates are quantised to 10⁻⁶°.

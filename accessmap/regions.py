@@ -1,0 +1,96 @@
+"""Curated study regions.
+
+A region is a small bounding box where several independent sources overlap, so
+that documented infrastructure can be cross-checked. Regions are deliberately
+small (a few km²): the goal is to validate the approach and the data model, not
+to mirror whole cities. Adding a city means adding a ``Region`` here and, if it
+has a municipal inventory, a source module in ``accessmap.sources``.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+
+@dataclass(frozen=True)
+class Region:
+    id: str
+    name: str
+    city: str
+    country: str
+    # (west, south, east, north) in WGS84 degrees
+    bbox: tuple[float, float, float, float]
+    # Source ids available for this region, in display order.
+    sources: tuple[str, ...]
+    # Project Sidewalk deployment subdomain (``sidewalk-<x>.cs.washington.edu``).
+    project_sidewalk: str | None = None
+    notes: str = ""
+    tags: tuple[str, ...] = field(default_factory=tuple)
+
+    @property
+    def center(self) -> tuple[float, float]:
+        w, s, e, n = self.bbox
+        return ((w + e) / 2, (s + n) / 2)
+
+    def overpass_bbox(self) -> str:
+        """Overpass order: south,west,north,east."""
+        w, s, e, n = self.bbox
+        return f"{s},{w},{n},{e}"
+
+    def lonlat_bbox(self) -> str:
+        """Project Sidewalk / ArcGIS order: minLng,minLat,maxLng,maxLat."""
+        w, s, e, n = self.bbox
+        return f"{w},{s},{e},{n}"
+
+
+REGIONS: tuple[Region, ...] = (
+    Region(
+        id="amsterdam-centrum",
+        name="Nieuwmarkt-Lastage",
+        city="Amsterdam",
+        country="NL",
+        bbox=(4.8940, 52.3640, 4.9150, 52.3800),
+        sources=("osm", "pmr", "project_sidewalk"),
+        project_sidewalk="amsterdam",
+        notes="Historic centre. Overlaps the municipal PMR survey district Nieuwmarkt-Lastage.",
+    ),
+    Region(
+        id="amsterdam-osdorp",
+        name="Osdorp-Midden",
+        city="Amsterdam",
+        country="NL",
+        bbox=(4.7850, 52.3450, 4.8050, 52.3660),
+        sources=("osm", "pmr", "project_sidewalk"),
+        project_sidewalk="amsterdam",
+        notes="Post-war western district. Overlaps the municipal PMR survey district Osdorp-Midden.",
+    ),
+    Region(
+        id="seattle-capitol-hill",
+        name="Capitol Hill & First Hill",
+        city="Seattle",
+        country="US",
+        bbox=(-122.3300, 47.6050, -122.3050, 47.6300),
+        sources=("osm", "sdot", "project_sidewalk"),
+        project_sidewalk="sea",
+        notes="Dense, hilly neighbourhoods. City inventory of sidewalks and curb ramps (SDOT).",
+    ),
+    Region(
+        id="washington-dc-downtown",
+        name="Downtown & Shaw",
+        city="Washington, DC",
+        country="US",
+        bbox=(-77.0400, 38.8950, -77.0100, 38.9150),
+        sources=("osm", "dcgis", "project_sidewalk"),
+        project_sidewalk="dc",
+        notes="Central grid. City ADA curb-ramp inventory (DC GIS).",
+    ),
+)
+
+BY_ID = {r.id: r for r in REGIONS}
+
+
+def get(region_id: str) -> Region:
+    try:
+        return BY_ID[region_id]
+    except KeyError as e:
+        raise KeyError(f"unknown region {region_id!r}; known: {sorted(BY_ID)}") from e
