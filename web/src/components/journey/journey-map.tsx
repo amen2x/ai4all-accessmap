@@ -72,6 +72,7 @@ export function JourneyMap({
   clickMode,
   onPick,
   fitKey,
+  hover = null,
 }: {
   g: Graph | null;
   routes: JourneyRouteLine[];
@@ -82,6 +83,7 @@ export function JourneyMap({
   clickMode: "a" | "b" | null;
   onPick: (which: "a" | "b", p: [number, number]) => void;
   fitKey: string;
+  hover?: [number, number] | null;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MlMap | null>(null);
@@ -100,12 +102,14 @@ export function JourneyMap({
       { center: a ?? [-122.32, 47.615], zoom: 14.5, maxZoom: 19, maxPitch: 75 },
       (map) => {
         mapRef.current = map;
-        for (const id of ["edges", "routes", "ends"]) if (!map.getSource(id)) map.addSource(id, { type: "geojson", data: EMPTY });
+        for (const id of ["edges", "routes", "ends", "hover"]) if (!map.getSource(id)) map.addSource(id, { type: "geojson", data: EMPTY });
         if (!map.getSource("dem")) map.addSource("dem", { type: "raster-dem", tiles: [TERRAIN_TILES], tileSize: 256, encoding: "terrarium", maxzoom: 15, attribution: "Terrain: AWS Open Data Terrain Tiles (Mapzen/Tilezen; USGS 3DEP, SRTM and others)" });
         if (!map.getSource("dem-hs")) map.addSource("dem-hs", { type: "raster-dem", tiles: [TERRAIN_TILES], tileSize: 256, encoding: "terrarium", maxzoom: 15 });
         if (!map.getLayer("j-hillshade"))
           map.addLayer({ id: "j-hillshade", type: "hillshade", source: "dem-hs", layout: { visibility: "none" }, paint: { "hillshade-exaggeration": 0.55, "hillshade-shadow-color": "#4b4436", "hillshade-highlight-color": "#ffffff" } });
         for (const spec of LAYERS) if (!map.getLayer(spec.id)) map.addLayer(spec);
+        if (!map.getLayer("j-hover"))
+          map.addLayer({ id: "j-hover", type: "circle", source: "hover", paint: { "circle-radius": 8, "circle-color": "#ffc83d", "circle-stroke-color": "#14201c", "circle-stroke-width": 2.5 } });
         setReady(true);
       },
       () => {},
@@ -185,6 +189,14 @@ export function JourneyMap({
       if (map.getPitch() !== 0 || map.getBearing() !== 0) map.easeTo({ pitch: 0, bearing: 0, duration: reduce ? 0 : 800 });
     }
   }, [ready, terrain]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map) return;
+    (map.getSource("hover") as GeoJSONSource | undefined)?.setData(
+      hover ? { type: "FeatureCollection", features: [{ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: hover } }] } : EMPTY,
+    );
+  }, [ready, hover]);
 
   useEffect(() => {
     const map = mapRef.current;

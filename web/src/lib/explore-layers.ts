@@ -168,7 +168,7 @@ export const psColor: ExpressionSpecification = [
 ];
 
 export const RAMP_LEGEND: LegendItem[] = [
-  { label: "Ramp, good / fair condition", color: C.good, shape: "dot" },
+  { label: "Ramp in good / fair condition, or measured within the slope guideline", color: C.good, shape: "dot" },
   { label: "Ramp, poor or non-compliant", color: C.bad, shape: "ring" },
   { label: "No ramp at corner", color: C.bad, shape: "dot" },
   { label: "Condition not recorded", color: C.unknown, shape: "dot" },

@@ -86,7 +86,7 @@ test("journeys compare four profiles on real sidewalks", async ({ page }) => {
   await expect(group.getByRole("radio", { name: /Shortest walk.*km/ })).toBeVisible();
   await group.getByRole("radio", { name: /Gentle slopes/ }).click();
   await expect(page).toHaveURL(/p=gentle/);
-  await expect(page.getByRole("img", { name: /Elevation profile, Gentle slopes/ })).toBeVisible();
+  await expect(page.getByRole("slider", { name: /Elevation profile, Gentle slopes/ })).toBeVisible();
   await page.getByRole("combobox", { name: "Example trip" }).selectOption({ label: "Washington, DC: Metro Center → Convention Center" });
   await expect(page).toHaveURL(/region=washington-dc-downtown/);
   await expect(group.getByRole("radio", { name: /Shortest walk.*km/ })).toBeVisible({ timeout: 30_000 });

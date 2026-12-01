@@ -54,6 +54,7 @@ export function JourneyDemo() {
   const [g, setG] = useState<Graph | null>(null);
   const [error, setError] = useState(false);
   const [need, setNeed] = useState<Profile>("shortest");
+  const [hover, setHover] = useState<[number, number] | null>(null);
 
   useEffect(() => {
     if (!inView) return;
@@ -67,7 +68,7 @@ export function JourneyDemo() {
       { bounds: [[TRIP.b.lon - 0.004, TRIP.a.lat - 0.002], [TRIP.a.lon + 0.004, TRIP.b.lat + 0.002]], interactive: false, attributionControl: false },
       (map) => {
         mapRef.current = map;
-        for (const id of ["ghost", "route", "ends"]) if (!map.getSource(id)) map.addSource(id, { type: "geojson", data: EMPTY });
+        for (const id of ["ghost", "route", "ends", "hover"]) if (!map.getSource(id)) map.addSource(id, { type: "geojson", data: EMPTY });
         if (!map.getLayer("ghost"))
           map.addLayer({ id: "ghost", type: "line", source: "ghost", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#14201c", "line-width": 3, "line-opacity": 0.18, "line-dasharray": [1, 1.5] } });
         if (!map.getLayer("route-casing"))
@@ -76,6 +77,8 @@ export function JourneyDemo() {
           map.addLayer({ id: "route", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ["get", "color"], "line-width": 5.5 } });
         if (!map.getLayer("ends"))
           map.addLayer({ id: "ends", type: "circle", source: "ends", paint: { "circle-radius": ["match", ["get", "id"], "a", 7, 9], "circle-color": ["match", ["get", "id"], "a", "#14201c", "#ffffff"], "circle-stroke-color": "#14201c", "circle-stroke-width": 3 } });
+        if (!map.getLayer("hover"))
+          map.addLayer({ id: "hover", type: "circle", source: "hover", paint: { "circle-radius": 8, "circle-color": "#ffc83d", "circle-stroke-color": "#14201c", "circle-stroke-width": 2.5 } });
         setReady(true);
       },
       () => {},
@@ -138,6 +141,14 @@ export function JourneyDemo() {
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
   }, [ready, results, need]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map) return;
+    (map.getSource("hover") as GeoJSONSource | undefined)?.setData(
+      hover ? { type: "FeatureCollection", features: [{ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: hover } }] } : EMPTY,
+    );
+  }, [ready, hover]);
 
   const cur = results?.[need];
   const base = results?.shortest.m;
@@ -210,7 +221,7 @@ export function JourneyDemo() {
             <span className="absolute bottom-2 left-2 rounded bg-white/90 px-2 py-1 text-xs text-ink-2 shadow-sm">Dotted: the shortest walk</span>
           )}
         </div>
-        {g && cur?.route && <ElevationProfile g={g} route={cur.route} color={PROFILES.find((p) => p.id === need)!.color} label={NEEDS.find((n) => n.profile === need)!.label} />}
+        {g && cur?.route && <ElevationProfile g={g} route={cur.route} color={PROFILES.find((p) => p.id === need)!.color} label={NEEDS.find((n) => n.profile === need)!.label} onPoint={(pt) => setHover(pt ? [pt.lon, pt.lat] : null)} />}
       </div>
     </div>
   );

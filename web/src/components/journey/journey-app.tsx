@@ -91,6 +91,7 @@ export function JourneyApp() {
   const [graph, setGraph] = useState<{ region: string; g: Graph } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [clickMode, setClickMode] = useState<"a" | "b" | null>(null);
+  const [hover, setHover] = useState<[number, number] | null>(null);
 
   // URL state is read on the client only (static page).
   useEffect(() => {
@@ -300,7 +301,7 @@ export function JourneyApp() {
               <h2 id="elev-h" className="text-sm font-bold tracking-wide text-ink-3 uppercase">
                 Elevation · {PROFILES.find((p) => p.id === s.sel)!.label}
               </h2>
-              <ElevationProfile g={g} route={selected.route} color={PROFILES.find((p) => p.id === s.sel)!.color} label={PROFILES.find((p) => p.id === s.sel)!.label} />
+              <ElevationProfile g={g} route={selected.route} color={PROFILES.find((p) => p.id === s.sel)!.color} label={PROFILES.find((p) => p.id === s.sel)!.label} onPoint={(pt) => setHover(pt ? [pt.lon, pt.lat] : null)} />
             </section>
           )}
 
@@ -353,6 +354,7 @@ export function JourneyApp() {
           terrain={s.terrain}
           clickMode={clickMode}
           fitKey={fitKey}
+          hover={hover}
           onPick={(which, p) => {
             set(which === "a" ? { a: p, aName: null } : { b: p, bName: null });
             setClickMode(null);
