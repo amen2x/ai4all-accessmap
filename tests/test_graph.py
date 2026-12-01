@@ -230,3 +230,88 @@ def test_buffer_median_ignores_a_single_outlier_pixel():
     )
     assert point.sample(5.5, 5.5) == 13.0
     assert robust.sample(5.5, 5.5) == 10.0
+
+
+# ----------------------------------------------------------------------------- crossing connectors
+
+M_LAT = 1 / 110_574  # one metre of latitude in degrees
+M_LON = 1 / (111_320 * np.cos(np.radians(LAT)))  # one metre of longitude
+
+
+def road_with_crossing(offsets_m, crossing_way=False):
+    """East-west road through a crossing node (id 2) at (LON, LAT); a sidewalk at each offset."""
+    els = [
+        way(
+            500,
+            [1, 2, 3],
+            [(LON - 40 * M_LON, LAT), (LON, LAT), (LON + 40 * M_LON, LAT)],
+            highway="residential",
+            sidewalk="separate",
+        ),
+        node(2, LON, LAT, highway="crossing", crossing="uncontrolled"),
+    ]
+    for k, dy in enumerate(offsets_m):
+        a, b = 600 + 10 * k, 601 + 10 * k
+        y = LAT + dy * M_LAT
+        els.append(
+            way(
+                700 + k,
+                [a, b],
+                [(LON - 30 * M_LON, y), (LON + 30 * M_LON, y)],
+                highway="footway",
+                footway="sidewalk",
+            )
+        )
+    if crossing_way:
+        els.append(
+            way(
+                800,
+                [600, 2, 610],
+                [
+                    (LON - 30 * M_LON, LAT + offsets_m[0] * M_LAT),
+                    (LON, LAT),
+                    (LON - 30 * M_LON, LAT + offsets_m[1] * M_LAT),
+                ],
+                highway="footway",
+                footway="crossing",
+            )
+        )
+    return els
+
+
+def connectors_for(els):
+    ways, node_tags = G.walkable_ways(els)
+    return G.crossing_connectors(els, ways, node_tags)
+
+
+def test_connector_joins_sidewalks_across_the_road():
+    extra, stats = connectors_for(road_with_crossing([6, -6]))
+    assert stats["added"] == 1 and len(extra) == 1
+    c = extra[0]
+    assert c.synthetic and c.kind == "crossing" and c.osm == "n2"
+    assert c.kerb_status == "undocumented"  # no kerb evidence: stays unknown
+    assert c.nodes[1] < 0  # does not join the road graph at the crossing node
+
+
+def test_no_connector_when_both_sidewalks_are_on_one_side():
+    extra, stats = connectors_for(road_with_crossing([6, 9]))
+    assert extra == [] and stats["one_side_only"] == 1
+
+
+def test_no_connector_when_too_long():
+    # 18 m each side: within the 20 m search radius, but 36 m > 30 m in total.
+    extra, stats = connectors_for(road_with_crossing([18, -18]))
+    assert extra == [] and stats["too_long"] == 1
+
+
+def test_no_connector_when_a_crossing_way_exists():
+    extra, stats = connectors_for(road_with_crossing([6, -6], crossing_way=True))
+    assert extra == [] and stats["already_connected"] == 1
+
+
+def test_connector_edges_are_marked_in_the_graph():
+    bbox = (LON - 0.002, LAT - 0.002, LON + 0.002, LAT + 0.002)
+    gj, stats = G.build(road_with_crossing([6, -6]), bbox, FlatDEM())
+    assert sum(gj["edges"]["synthetic"]) == 1
+    assert stats["largest_component_share"] == 1.0
+    assert stats["largest_component_share_without_connectors"] < 1.0

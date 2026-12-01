@@ -5,6 +5,8 @@ All notable changes to AccessMap. Dates are 2026.
 ## [2.1.0-dev] — unreleased (branch `feature/accessmap-v2`) — map-first, multi-source product
 
 ### Added (signature experiences)
+- Synthetic crossing connectors in the pedestrian graph: 173 across five regions, each flagged
+  `synthetic`, with tests. They barely change routing, and the report states this honestly.
 - High-resolution elevation for journeys and slopes: USGS 3DEP 1 m in the US and AHN4 0.5 m in the
   Netherlands, with an AWS Terrain Tiles fallback. Samples are taken every 5 m as the median
   within 3 m. The high-resolution model is used only where it validates at least as well as

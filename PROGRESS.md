@@ -66,10 +66,14 @@ they depend on.
 
 | Region | Trips with nothing unknown today | After surveying the top 10 |
 |---|---|---|
-| Amsterdam Nieuwmarkt | 5% | 21% |
+| Amsterdam Nieuwmarkt | 5% | 29% |
 | Osdorp | 23% | 35% |
-| Seattle | 61% | 72% |
+| Seattle | 62% | 72% |
+| New York | 17% | 24% |
 | DC | 52% | 60% |
+
+Figures were refreshed after the high-resolution elevation rebuild (2026-12-01): slopes change
+step-free routes, so Amsterdam's top-10 figure moved from 21% to 29%.
 
 Top targets are mostly streets without mapped sidewalks. In Amsterdam these are named historic
 lanes; in the US they are unnamed service roads and alleys.
@@ -122,6 +126,14 @@ Kerb status was predicted for 5,813 labelled OSM crossings in 6 cities.
 - **Entrances:** few say whether they are step-free (Seattle 17/201, Amsterdam centre 1/78,
   New York 6/60).
 
+## Graph connectivity (2026-12-01)
+Synthetic crossing connectors were added where OSM maps a crossing only as a node on the road
+with sidewalks on both sides: 173 connectors across five regions (DC 96, Seattle 41, New York 26,
+Amsterdam 10). Most such crossings were already connected by a footway through the node. The
+connectors barely change routing (detour ratios move by 0.002 or less, with the same
+reachability), so the real gap, especially in Amsterdam, is unmapped sidewalks, not missing
+crossings. Connector samples for spot checks: `reports/metrics/connector_samples.json`.
+
 ## Performance (2026-11-30, production build, Pixel 7 emulation, 4× CPU throttle, Playwright)
 
 | Page | FCP | LCP | CLS | JS |
@@ -164,8 +176,8 @@ Lighthouse could not be run here: the auto-mode classifier denied running it via
    - A Mapillary token for street-level photos beside features.
    - A read-only GitHub token so CI logs can be read.
    - Allowing Lighthouse runs.
-2. **Graph connectivity:** crossing connectors where OSM maps crossings only as road nodes
-   (in progress). Then re-validate journeys and survey priorities.
+2. **Graph connectivity:** done. The remaining gap is unmapped sidewalks; a street-centreline
+   fallback with explicit "sidewalk unknown" costs is already in place.
 3. **Scheduled data refresh:** a GitHub Actions workflow that rebuilds sources weekly and opens
    a PR. Needs the owner's OK for automation that opens PRs.
 4. **City-scale coverage:** PMTiles built with tippecanoe (needs WSL or Docker), once more

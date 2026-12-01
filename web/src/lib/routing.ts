@@ -35,6 +35,8 @@ export interface GraphFile {
     ramp: number[];
     name: Array<string | null>;
     osm: string[];
+    /** 1 = synthetic crossing connector (crossing mapped only as a node on the road); optional. */
+    synthetic?: number[];
   };
   lines: number[][];
 }

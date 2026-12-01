@@ -41,6 +41,11 @@ from accessmap.sources import project_sidewalk as ps
 from pipeline.build_regions import SOURCES, write_json
 
 OUT = paths.WEB_DATA / "regions"
+CONNECTOR_SOURCE_NOTE = (
+    "Edges with synthetic=1 are crossing connectors added by AccessMap where OSM maps a crossing only as a "
+    "node on the road: they join the sidewalks on both sides through the crossing node. Kerb status is the "
+    "crossing node's own evidence; undocumented stays undocumented."
+)
 FIXTURE_REGIONS = ("seattle-capitol-hill", "washington-dc-downtown", "amsterdam-centrum")
 SAMPLE_STEP_M = 5.0
 # Each elevation sample is the median of the DEM within this distance: OSM sidewalk lines sit
@@ -167,6 +172,90 @@ def validate_grades(region: regions.Region, dem: DEM) -> dict[str, Any] | None:
             "median_pct": round(float(np.median(e2)) * 100, 2),
         },
     }
+
+
+def without_synthetic(gj: dict[str, Any]) -> dict[str, Any]:
+    """The same graph with synthetic crossing connectors removed (nodes unchanged)."""
+    e = gj["edges"]
+    keep = [i for i, v in enumerate(e.get("synthetic") or [0] * len(e["a"])) if not v]
+    return {
+        **gj,
+        "edges": {k: [col[i] for i in keep] for k, col in e.items()},
+        "lines": [gj["lines"][i] for i in keep],
+    }
+
+
+def connectivity(region_id: str, gj: dict[str, Any], n_trips: int = 300) -> dict[str, Any]:
+    """Before/after comparison of the crossing connectors on sampled trips between real places.
+
+    Trips are pairs of named places 300-1,500 m apart (``survey.sample_trips``, seed 42), routed
+    on the graph with and without the synthetic connectors. Detour ratio = route length / straight
+    line between the two places; pairs without a route are counted separately.
+    """
+    from accessmap import survey
+    from pipeline.build_survey import places_for
+
+    places = places_for(region_id)
+    trips = survey.sample_trips(places, n_trips)
+    out: dict[str, Any] = {"trips": len(trips)}
+    for label, graph_json in (("before", without_synthetic(gj)), ("after", gj)):
+        g = routing.Graph(graph_json)
+        res: dict[str, Any] = {}
+        for prof in ("shortest", "step_free"):
+            ratios, no_route, unknown_street = [], 0, 0
+            for i, j in trips:
+                a, b = places[i], places[j]
+                o = survey.snap_allowed(g, a["lon"], a["lat"], prof)
+                d = survey.snap_allowed(g, b["lon"], b["lat"], prof)
+                r = routing.shortest_path(g, o, d, prof) if o >= 0 and d >= 0 and o != d else None
+                if r is None:
+                    no_route += 1
+                    continue
+                m = routing.metrics(g, r)
+                straight = haversine_m((a["lon"], a["lat"]), (b["lon"], b["lat"]))
+                if straight > 0:
+                    ratios.append(m["length_m"] / straight)
+                if (m.get("street_unknown_m") or 0) > 0:
+                    unknown_street += 1
+            routed = len(trips) - no_route
+            res[prof] = {
+                "routed": routed,
+                "no_route": no_route,
+                "mean_detour_ratio": round(float(np.mean(ratios)), 4) if ratios else None,
+                "median_detour_ratio": round(float(np.median(ratios)), 4) if ratios else None,
+                "share_using_street_unknown": round(unknown_street / routed, 4) if routed else None,
+            }
+        out[label] = res
+    return out
+
+
+def connector_samples(gj: dict[str, Any], k: int = 20) -> list[dict[str, Any]]:
+    """Up to k synthetic connectors, spread evenly through the edge list, for manual spot checks."""
+    e = gj["edges"]
+    idx = [i for i, v in enumerate(e.get("synthetic") or []) if v]
+    if not idx:
+        return []
+    step = max(1, len(idx) // k)
+    scale = gj["coord_scale"]
+    out = []
+    for i in idx[::step][:k]:
+        flat, x, y, pts = gj["lines"][i], 0, 0, []
+        for j in range(0, len(flat), 2):
+            x += flat[j]
+            y += flat[j + 1]
+            pts.append((x / scale, y / scale))
+        mid = pts[len(pts) // 2]
+        out.append(
+            {
+                "crossing_osm": e["osm"][i],
+                "lon": round(mid[0], 6),
+                "lat": round(mid[1], 6),
+                "length_m": e["length_dm"][i] / 10,
+                "kerb": gj["vocab"]["edge_kerb"][e["kerb"][i]],
+                "osm_url": f"https://www.openstreetmap.org/node/{e['osm'][i][1:]}",
+            }
+        )
+    return out
 
 
 def _r(x: float | None) -> float | None:
@@ -296,6 +385,7 @@ def main(argv: list[str] | None = None) -> int:
         "validation": {},
         "validation_previous_terrarium": {},
         "change_vs_terrarium": {},
+        "connectivity": {},
     }
     if args.only and summary_path.exists():
         previous = json.loads(summary_path.read_text(encoding="utf-8"))
@@ -304,9 +394,14 @@ def main(argv: list[str] | None = None) -> int:
             "validation",
             "validation_previous_terrarium",
             "change_vs_terrarium",
+            "connectivity",
         ):
             summary[key] = previous.get(key, {})
     cases: list[dict[str, Any]] = []
+    samples: dict[str, Any] = {}
+    samples_path = paths.METRICS / "connector_samples.json"
+    if args.only and samples_path.exists():
+        samples = json.loads(samples_path.read_text(encoding="utf-8")).get("regions", {})
     for region in chosen:
         print(f"\n== {region.id}")
         elements, meta = osm.fetch(region)
@@ -363,7 +458,7 @@ def main(argv: list[str] | None = None) -> int:
             "format": gj["format"],
             "region": region.id,
             "coord_scale": gj["coord_scale"],
-            "source": {"osm": osm_src, "elevation": elev_src},
+            "source": {"osm": osm_src, "elevation": elev_src, "connectors": CONNECTOR_SOURCE_NOTE},
             **{k: v for k, v in gj.items() if k not in ("format", "coord_scale")},
         }
         out = OUT / region.id / "graph.json"
@@ -376,7 +471,21 @@ def main(argv: list[str] | None = None) -> int:
             "elevation_resolution_m": hsrc.get("resolution_m"),
             "elevation_samples": counts,
             "elevation_decision": decision,
+            "connectors": stats.get("connectors"),
+            "largest_component_share_without_connectors": stats.get(
+                "largest_component_share_without_connectors"
+            ),
         }
+        summary["connectivity"][region.id] = {
+            "connectors": stats.get("connectors"),
+            "largest_component_share": {
+                "before": stats.get("largest_component_share_without_connectors"),
+                "after": stats.get("largest_component_share"),
+            },
+            **connectivity(region.id, gj),
+        }
+        samples[region.id] = connector_samples(gj)
+        print(f"  connectivity {summary['connectivity'][region.id]}")
         summary["change_vs_terrarium"][region.id] = compare_grades(gj, old_gj)
         print(
             f"  elevation {hsrc['name']}: {counts}; change {summary['change_vs_terrarium'][region.id]}"
@@ -400,7 +509,21 @@ def main(argv: list[str] | None = None) -> int:
         "Project Sidewalk grades are themselves computed from elevation data, so agreement shows consistency between "
         "elevation pipelines, not field-measured accuracy. In flat Amsterdam, street grades of about 1% are near the noise level."
     )
+    summary["connectivity_note"] = (
+        "Crossing connectors join the sidewalks on both sides of a road at crossings that OSM maps only as a "
+        "node on the road (no crossing way): nearest sidewalk/footway/path vertex on each side within 20 m, at least "
+        "1 m off the road line, total length at most 30 m, not crossing another road. Kerb status comes from the "
+        "crossing node's own evidence; undocumented stays undocumented. Edges are marked synthetic=1. 'before' and "
+        "'after' route the same sampled trips between named places on the graph without and with the connectors."
+    )
     write_json(summary_path, summary)
+    write_json(
+        samples_path,
+        {
+            "note": "Synthetic crossing connectors sampled for manual spot checks.",
+            "regions": samples,
+        },
+    )
     write_json(paths.METRICS / "graph_report.json", summary)
     if cases:
         write_json(paths.WEB_FIXTURES / "routing_parity.json", {"cases": cases})
