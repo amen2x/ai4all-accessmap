@@ -75,6 +75,16 @@ REGIONS: tuple[Region, ...] = (
         notes="Dense, hilly neighbourhoods. City inventory of sidewalks and curb ramps (SDOT).",
     ),
     Region(
+        id="nyc-lower-east-side",
+        name="Lower East Side & Chinatown",
+        city="New York",
+        country="US",
+        bbox=(-74.0010, 40.7110, -73.9840, 40.7230),
+        sources=("osm", "nycdot"),
+        project_sidewalk=None,
+        notes="Dense Manhattan grid. NYC DOT pedestrian ramp survey with measured slopes, widths and curb lips.",
+    ),
+    Region(
         id="washington-dc-downtown",
         name="Downtown & Shaw",
         city="Washington, DC",

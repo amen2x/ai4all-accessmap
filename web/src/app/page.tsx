@@ -155,7 +155,7 @@ export default function Home() {
           </div>
           <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl bg-white/15 sm:grid-cols-4">
             {[
-              [String(regions.length), "neighbourhoods in 3 cities"],
+              [String(regions.length), `neighbourhoods in ${new Set(regions.map((r) => r.city)).size} cities`],
               [regions.reduce((s, r) => s + r.coverage.crossings, 0).toLocaleString("en-US"), "crossings mapped"],
               [regions.reduce((s, r) => s + (r.coverage.ps_labels ?? 0), 0).toLocaleString("en-US"), "crowd-audit labels"],
               [regions.reduce((s, r) => s + (r.coverage.inv_ramps ?? 0), 0).toLocaleString("en-US"), "city curb-ramp records"],

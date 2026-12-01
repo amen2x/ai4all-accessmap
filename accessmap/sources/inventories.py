@@ -167,6 +167,70 @@ def sdot_sidewalks(region: Region) -> list[dict[str, Any]]:
     return out
 
 
+NYC_RAMPS = "https://data.cityofnewyork.us/resource/ufzp-rrqu.json"
+
+
+def _dws_tactile(dws: str) -> str | None:
+    """Detectable warning surface present? 'missing' means no; any condition means yes.
+
+    >>> _dws_tactile("missing"), _dws_tactile("good condition"), _dws_tactile("off ramp-defective"), _dws_tactile("")
+    ('no', 'yes', 'yes', None)
+    """
+    if not dws:
+        return None
+    return "no" if dws == "missing" else "yes"
+
+
+def _num(v: Any, lo: float, hi: float) -> float | None:
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        return None
+    return x if lo <= x <= hi else None
+
+
+def nyc_ramps(region: Region) -> list[dict[str, Any]]:
+    """NYC DOT "Pedestrian Ramp Locations": measured from Cyclomedia street imagery.
+
+    Slopes are percent, widths and curb reveal in inches (converted here). NYC DOT
+    states that these measurements are not an ADA compliance finding.
+    """
+    w, s, e, n = region.bbox
+    rows = fetch_json(
+        "nycdot",
+        NYC_RAMPS,
+        params={"$limit": 50000, "$where": f"within_box(the_geom,{n},{w},{s},{e})", "$order": "rampid"},
+    )
+    out = []
+    for p in rows:
+        g = p.get("the_geom") or {}
+        if g.get("type") != "Point":
+            continue
+        dws = (p.get("dws_conditions") or "").strip().lower()
+        lip_in = _num(p.get("curb_reveal"), -5, 20)
+        width_in = _num(p.get("ramp_width"), 12, 300)
+        out.append(
+            {
+                "id": p.get("rampid"),
+                "lon": g["coordinates"][0],
+                "lat": g["coordinates"][1],
+                "presence": "present",
+                "condition": None,
+                "tactile": _dws_tactile(dws),
+                "dws": dws or None,
+                "width_m": round(width_in * 0.0254, 2) if width_in is not None else None,
+                "running_slope_pct": _num(p.get("ramp_running_slope_total"), -40, 40),
+                "cross_slope_pct": _num(p.get("ramp_cross_slope"), -40, 40),
+                "lip_cm": round(abs(lip_in) * 2.54, 1) if lip_in is not None else None,
+                "ponding": {"yes": True, "no": False}.get((p.get("ponding") or "").strip().lower()),
+                "style": None,
+                "assessed": (p.get("geocyclora") or "")[:10] or None,
+                "intersection": " & ".join(x.title() for x in (p.get("stname1"), p.get("stname2")) if x) or None,
+            }
+        )
+    return out
+
+
 def dc_ramps(region: Region) -> list[dict[str, Any]]:
     out = []
     for f in query_bbox("dcgis", DC_RAMPS, region, page=1000):

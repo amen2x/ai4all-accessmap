@@ -151,6 +151,16 @@ function describe(layer: LayerKey, p: Props): { title: string; rows: Row[] } {
           { label: "Detectable warning", value: v(p.tactile), evidence: "inventory" },
           { label: "Width", value: m(p.width_m), evidence: "inventory" },
           { label: "Intersection", value: v(p.intersection) },
+          ...(typeof p.running_slope_pct === "number" || typeof p.cross_slope_pct === "number" || typeof p.lip_cm === "number"
+            ? [
+                { label: "Running slope", value: typeof p.running_slope_pct === "number" ? `${Math.abs(p.running_slope_pct as number).toFixed(1)}%` : null, evidence: "inventory" as const, note: "US guidance: at most 8.33% (1:12)." },
+                { label: "Cross slope", value: typeof p.cross_slope_pct === "number" ? `${Math.abs(p.cross_slope_pct as number).toFixed(1)}%` : null, evidence: "inventory" as const, note: "US guidance: at most 2%." },
+                { label: "Lip at the gutter", value: typeof p.lip_cm === "number" ? `${(p.lip_cm as number).toFixed(1)} cm` : null, evidence: "inventory" as const, note: "A lip over about 0.6 cm (1/4 in) can stop a wheelchair's front wheels." },
+                { label: "Detectable warning", value: v(p.dws), evidence: "inventory" as const },
+                { label: "Ponding", value: p.ponding === true ? "yes" : p.ponding === false ? "no" : null, evidence: "inventory" as const },
+                { label: "About these numbers", value: "Measured by NYC DOT from street-level imagery; not a compliance finding." },
+              ]
+            : []),
           { label: "Assessed", value: v(p.assessed) },
         ],
       };

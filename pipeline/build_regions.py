@@ -65,6 +65,14 @@ SOURCES: dict[str, dict[str, Any]] = {
         "url": "https://opendata.dc.gov",
         "evidence": "inventory",
     },
+    "nycdot": {
+        "name": "NYC DOT pedestrian ramp survey",
+        "licence": "NYC Open Data Terms of Use",
+        "licence_url": "https://opendata.cityofnewyork.us/overview/#termsofuse",
+        "attribution": "New York City Department of Transportation (measurements from Cyclomedia imagery)",
+        "url": "https://data.cityofnewyork.us/Transportation/Pedestrian-Ramp-Locations/ufzp-rrqu",
+        "evidence": "inventory",
+    },
     "pmr": {
         "name": "City of Amsterdam PMR network",
         "licence": "CC BY-NC-SA 4.0",
@@ -116,6 +124,12 @@ RAMP_FIELDS = [
     L.string("assessed"),
     L.string("intersection"),
     L.string("id"),
+    # Measured ramp geometry (NYC DOT survey; null elsewhere)
+    L.number("running_slope_pct", 10),
+    L.number("cross_slope_pct", 10),
+    L.number("lip_cm", 10),
+    L.string("dws"),
+    L.boolean("ponding"),
 ]
 SIDEWALK_FIELDS = [
     L.enum("condition", inv.CONDITIONS),
@@ -299,6 +313,8 @@ def build_region(region: regions.Region, refresh: bool) -> dict[str, Any]:
         ramps, sidewalks, inv_id = inv.sdot_ramps(region), inv.sdot_sidewalks(region), "sdot"
     elif "dcgis" in region.sources:
         ramps, inv_id = inv.dc_ramps(region), "dcgis"
+    elif "nycdot" in region.sources:
+        ramps, inv_id = inv.nyc_ramps(region), "nycdot"
     ramps = [r for r in ramps if in_bbox(r["lon"], r["lat"], bbox)]
     sidewalks = clip_lines(sidewalks, bbox)
     if inv_id:

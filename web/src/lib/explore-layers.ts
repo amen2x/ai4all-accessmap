@@ -172,13 +172,18 @@ export const RAMP_LEGEND: LegendItem[] = [
   { label: "Ramp, poor or non-compliant", color: C.bad, shape: "ring" },
   { label: "No ramp at corner", color: C.bad, shape: "dot" },
   { label: "Condition not recorded", color: C.unknown, shape: "dot" },
+  { label: "Measured slope over 8.33% (New York)", color: C.bad, shape: "ring" },
 ];
+
+/** Measured running slope above the 8.33% guideline (NYC DOT survey only). */
+export const steepRamp: ExpressionSpecification = [">", ["abs", ["coalesce", ["get", "running_slope_pct"], 0]], 8.33];
 
 export const rampColor: ExpressionSpecification = [
   "case",
   ["==", ["get", "presence"], "missing"], C.bad,
   ["in", ["get", "condition"], ["literal", ["poor", "very_poor", "non_compliant"]]], C.paper,
-  ["==", ["get", "condition"], null], C.unknown,
+  [">", ["abs", ["coalesce", ["get", "running_slope_pct"], 0]], 8.33], C.paper,
+  ["all", ["==", ["get", "condition"], null], ["==", ["get", "running_slope_pct"], null]], C.unknown,
   C.good,
 ];
 

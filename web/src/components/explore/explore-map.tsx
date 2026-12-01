@@ -18,6 +18,7 @@ import {
   psColor,
   rampColor,
   sidewalkColor,
+  steepRamp,
   type LayerKey,
   type PathColorMode,
 } from "@/lib/explore-layers";
@@ -135,7 +136,7 @@ export function layerSpecs(): LayerSpecification[] {
     { id: "x-pmr-dash", type: "line", source: "pmr", filter: ["==", PMR_STATUS, "unknown"], paint: { "line-color": C.unknown, "line-width": lw(2.2), "line-dasharray": [2, 1.5] } },
     { id: "x-paths", type: "line", source: "osm_paths", paint: { "line-color": C.ink2, "line-width": lw(2.2) } },
     { id: "x-paths-dash", type: "line", source: "osm_paths", paint: { "line-color": C.unknown, "line-width": lw(2.2), "line-dasharray": [1.6, 1.4] } },
-    { id: "x-ramps", type: "circle", source: "ramps", paint: { "circle-radius": radius(4), "circle-color": rampColor, "circle-stroke-color": ["case", ["==", ["get", "presence"], "missing"], C.paper, C.bad], "circle-stroke-width": ["case", ["in", ["get", "condition"], ["literal", ["poor", "very_poor", "non_compliant"]]], 2, ["==", ["get", "presence"], "missing"], 1.2, 0] } },
+    { id: "x-ramps", type: "circle", source: "ramps", paint: { "circle-radius": radius(4), "circle-color": rampColor, "circle-stroke-color": ["case", ["==", ["get", "presence"], "missing"], C.paper, C.bad], "circle-stroke-width": ["case", ["in", ["get", "condition"], ["literal", ["poor", "very_poor", "non_compliant"]]], 2, steepRamp, 2, ["==", ["get", "presence"], "missing"], 1.2, 0] } },
     { id: "x-kerbs", type: "circle", source: "osm_points", filter: kindFilter("kerb"), paint: { "circle-radius": radius(3), "circle-color": kerbColor, "circle-stroke-color": C.paper, "circle-stroke-width": 0.8 } },
     { id: "x-crossings", type: "circle", source: "osm_points", filter: kindFilter("crossing"), paint: { "circle-radius": radius(5), "circle-color": ["case", ["==", ["get", "kerb_status"], "undocumented"], C.paper, crossingColor], "circle-stroke-color": ["case", ["==", ["get", "kerb_status"], "undocumented"], C.unknown, C.paper], "circle-stroke-width": ["case", ["==", ["get", "kerb_status"], "undocumented"], 1.8, 1.2] } },
     { id: "x-barriers", type: "circle", source: "osm_points", filter: kindFilter("barrier"), paint: { "circle-radius": radius(3.5), "circle-color": ["case", ["==", ["get", "wheelchair"], "no"], C.bad, C.ink], "circle-stroke-color": C.paper, "circle-stroke-width": 1 } },

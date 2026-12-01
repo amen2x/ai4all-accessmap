@@ -128,10 +128,16 @@ only after data loads, so no `useSearchParams` Suspense boundaries are needed.
 | Framework | Next.js, root directory `web/`, build `npm run build` (runs the worker copy via `prebuild`) |
 | Runtime | No serverless functions: every route is static |
 | Environment variables | None required |
-| Data size | ~7.5 MB raw JSON in `public/data` (~1.3 MB gzipped), well within limits |
+| Data size | ~17.8 MB raw JSON in `public/data` (~3.3 MB gzipped); each page loads only its region's files, lazily |
+| Third-party calls from the browser | OpenFreeMap basemap tiles, AWS Terrain Tiles (journeys), Nominatim (explicit worldwide search only), Overpass (explicit live mode only). All free and keyless, with usage policies respected. No API keys are shipped |
+| Node | `engines.node >= 20` in `web/package.json` |
 | Cold starts / timeouts | Not applicable (static) |
 | Costs | Vercel Hobby (free) is sufficient; the Hobby plan is non-commercial, which matches the CC BY-NC-SA licence of the Amsterdam data |
 | Python | Not needed at deploy time; artifacts are committed |
+
+Pre-deploy checklist: `npm ci && npm run lint && npm run typecheck && npm test && npm run build`
+(all routes `○` static), `npm run test:e2e` against `next start`, and check that `public/vendor/`
+is produced by `prebuild` (it is git-ignored).
 
 Steps (when approved): import the GitHub repo in Vercel → set **Root Directory = `web`** →
 deploy the `feature/accessmap-v2` branch as a preview first. Production deployment should

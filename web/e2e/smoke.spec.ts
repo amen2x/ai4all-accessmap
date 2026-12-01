@@ -71,7 +71,7 @@ test("coverage page shows every region with its gaps", async ({ page }) => {
   const errors = trackErrors(page);
   await page.goto("/coverage");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("missing");
-  await expect(page.getByRole("article")).toHaveCount(4);
+  await expect(page.getByRole("article")).toHaveCount(5);
   await expect(page.getByRole("img", { name: /OSM documentation index.*Seattle/ })).toBeVisible();
   await expectNoSeriousA11yViolations(page);
   expect(errors).toEqual([]);
