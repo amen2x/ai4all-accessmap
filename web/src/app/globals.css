@@ -68,6 +68,13 @@
     border-radius: 2px;
   }
 
+  /* Headings focused programmatically (tour steps, dialogs) announce themselves to screen
+     readers without drawing a focus ring: they are not interactive. */
+  [tabindex="-1"]:focus {
+    outline: none;
+    box-shadow: none;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

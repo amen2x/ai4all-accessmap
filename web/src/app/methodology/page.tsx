@@ -83,6 +83,7 @@ export default function MethodologyPage() {
             ["coverage", "Coverage"],
             ["analysis", "Area analysis"],
             ["journeys", "Journeys & slopes"],
+            ["divide", "Neighbourhoods"],
             ["search", "Search"],
             ["findings", "Experiments"],
             ["limits", "Limitations"],
@@ -233,6 +234,21 @@ export default function MethodologyPage() {
 
       <Section id="journeys" title="Journeys and slopes">
         <JourneysMethod />
+      </Section>
+
+      <Section id="divide" title="Neighbourhood comparison">
+        <p className="prose-am">
+          The <Link href="/divide" className="font-bold text-brand underline">accessibility divide</Link> page compares Seattle&apos;s 13 neighbourhood
+          districts on the city&apos;s own sidewalk and curb-ramp inventory: about 46,000 sidewalk segments and 47,000 ramp records, downloaded
+          citywide and assigned to districts by midpoint. Rates are length-weighted for sidewalks and per corner for ramps. Because nearby assets share
+          ages, contractors and assessment campaigns, 95% intervals come from a spatial block bootstrap (resampling 500 m blocks, 1,000 times), which
+          is wider and more honest than resampling individual segments. A district is called higher or lower than the city only when its whole
+          interval lies on one side of the city rate.
+        </p>
+        <p className="text-sm text-ink-2">
+          The comparison describes records, not residents. It reports assessment coverage alongside each rate, because a district with fewer rated
+          sidewalks has less evidence behind it, and it makes no causal claim about why districts differ.
+        </p>
       </Section>
 
       <Section id="search" title="Search">

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Skeleton } from "@/components/ui";
@@ -32,7 +33,7 @@ import { buildGeoJson } from "@/components/explorer/segment-map";
 
 import { AreaReport } from "./area-report";
 import { TOUR, TourCard } from "./tour";
-import { destinationById } from "@/lib/destinations";
+import { DESTINATIONS, destinationById } from "@/lib/destinations";
 import { ExploreMap, type LoadedLayers } from "./explore-map";
 import { FeatureDetail } from "./feature-detail";
 import { Legend } from "./legend";
@@ -344,6 +345,20 @@ function ExploreReady({ index }: { index: RegionsIndex }) {
           )}
 
           {status === "loading" && ui.at && <Skeleton className="h-48" />}
+          {dest && analysisA && !analysisB && (() => {
+            const from = DESTINATIONS.find((x) => x.regionId === dest.regionId && x.id !== dest.id);
+            if (!from) return null;
+            const q = new URLSearchParams({ region: dest.regionId, a: `${from.lon},${from.lat}`, b: `${dest.lon},${dest.lat}`, an: from.name, bn: dest.name });
+            return (
+              <Link href={`/journey?${q.toString()}`} className="flex items-center justify-between rounded-lg border border-ink bg-surface px-4 py-3 font-bold hover:bg-sunken">
+                <span>
+                  Compare journeys to {dest.name}
+                  <span className="block text-xs font-normal text-ink-3">from {from.name}: shortest, gentlest, step-free</span>
+                </span>
+                <span aria-hidden="true">→</span>
+              </Link>
+            );
+          })()}
           {analysisA && !analysisB && (
             <AreaReport
               a={analysisA}

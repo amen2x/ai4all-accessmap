@@ -60,6 +60,9 @@ const pt = (v: string | null): [number, number] | null => {
   return Number.isFinite(x) && Number.isFinite(y) ? [x, y] : null;
 };
 
+/** Place names passed in the URL are plain text, length-limited. */
+const label = (v: string | null) => (v ? v.replace(/[<>]/g, "").slice(0, 80) : null);
+
 function initialState(): State {
   const q = new URLSearchParams(typeof window === "undefined" ? "" : window.location.search);
   const preset = PRESETS.find((p) => p.id === q.get("preset")) ?? PRESETS[0];
@@ -72,8 +75,8 @@ function initialState(): State {
     region,
     a: a && b ? a : [usePreset.a.lon, usePreset.a.lat],
     b: a && b ? b : [usePreset.b.lon, usePreset.b.lat],
-    aName: a && b ? null : usePreset.a.name,
-    bName: a && b ? null : usePreset.b.name,
+    aName: a && b ? label(q.get("an")) : usePreset.a.name,
+    bName: a && b ? label(q.get("bn")) : usePreset.b.name,
     sel,
     hills: q.get("hills") === "1",
     terrain: q.get("three") === "1",
@@ -97,6 +100,8 @@ export function JourneyApp() {
   useEffect(() => {
     if (!s) return;
     const q = new URLSearchParams({ region: s.region, a: `${s.a[0].toFixed(5)},${s.a[1].toFixed(5)}`, b: `${s.b[0].toFixed(5)},${s.b[1].toFixed(5)}`, p: s.sel });
+    if (s.aName) q.set("an", s.aName);
+    if (s.bName) q.set("bn", s.bName);
     if (s.hills) q.set("hills", "1");
     if (s.terrain) q.set("three", "1");
     window.history.replaceState(null, "", `/journey?${q.toString().replace(/%2C/g, ",")}`);

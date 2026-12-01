@@ -74,6 +74,15 @@ they depend on.
 Top targets are mostly streets without mapped sidewalks. In Amsterdam these are named historic
 lanes; in the US they are unnamed service roads and alleys.
 
+## Neighbourhood comparison (2026-11-30)
+Seattle SDOT records citywide: 4,967 km of sidewalk (73% with a condition rating) and 38,140
+corners, across 13 districts.
+- **Poor-condition sidewalk:** the city rate is 8.1%. Central is clearly higher at 16.4%
+  [12.6, 20.0], and so is Northeast. Six districts are clearly lower.
+- **North:** only 34% of its sidewalk length is rated, so its rates rest on less data.
+- **Timing:** assessments are mostly from 2017 everywhere.
+- **Intervals:** spatial block bootstrap (500 m blocks).
+
 ## Important technical decisions
 - **Small curated regions + live mode** instead of whole cities: sources can be cross-checked
   where they overlap, the static bundle stays small, and OSM-only live mode covers the rest.
@@ -100,8 +109,7 @@ lanes; in the US they are unnamed service roads and alleys.
 - The repository has no source-code licence file; that decision belongs to the team and the owner.
 
 ## Next steps (highest value first)
-0. Signature follow-ups: neighbourhood comparison ("accessibility divide") with appropriate statistics, and
-   journey links from destination summaries.
+0. Polish: README screenshots of the new experiences; Lighthouse/performance pass on a production build.
 1. **More regions with authoritative inventories** (e.g. NYC pedestrian-ramp survey with
    measured slopes; Chicago/Pittsburgh with Project Sidewalk), keeping regions small.
 2. **Slope:** derive sidewalk grade from AHN (NL, CC0) and USGS 3DEP (US, PD) as a *derived*

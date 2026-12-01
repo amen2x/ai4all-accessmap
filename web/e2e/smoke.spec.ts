@@ -101,6 +101,18 @@ test("guided tour walks through real places", async ({ page }) => {
   await expect(tour).toBeHidden();
 });
 
+test("neighbourhood comparison shows districts with intervals", async ({ page }) => {
+  const errors = trackErrors(page);
+  await page.goto("/divide");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("neighbourhood");
+  const table = page.getByRole("table");
+  await expect(table.getByRole("row")).toHaveCount(14);
+  await page.getByRole("radio", { name: "Corners without a curb ramp" }).click();
+  await expect(page.getByText(/Corners without a curb ramp:/)).toBeVisible();
+  await expectNoSeriousA11yViolations(page);
+  expect(errors).toEqual([]);
+});
+
 test("methodology renders sources, experiments and the research archive", async ({ page }) => {
   const errors = trackErrors(page);
   await page.goto("/methodology");

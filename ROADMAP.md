@@ -37,7 +37,7 @@ multi-source accessibility-infrastructure product. ✅ done · 🔄 in progress 
   Python/TS parity-tested Dijkstra, route metrics, elevation profiles
 - ✅ "See the hills": DEM-derived grades (AWS Terrain Tiles), slope colouring, hillshade, 3D terrain;
   grades validated against Project Sidewalk (r 0.99 Seattle, 0.95 DC; not meaningful in flat Amsterdam)
-- ⏳ "Accessibility divide": neighbourhood comparison with appropriate statistics
+- ✅ "Accessibility divide": Seattle districts on SDOT records with spatial block-bootstrap CIs, coverage and assessment-year caveats
 - ✅ Survey priorities: trip-weighted greedy ranking of unknown crossings, kerbs and streets (coverage page + explorer layer + tour)
 
 ## Milestone 8 — Depth (next, in priority order)

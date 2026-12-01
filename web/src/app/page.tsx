@@ -85,8 +85,8 @@ export default function Home() {
 
       {/* 3 · Signature experiences */}
       <section className="mx-auto max-w-[1280px] px-4 py-14 sm:px-6">
-        <h2 className="max-w-3xl text-3xl font-bold tracking-tight sm:text-4xl">Three questions a normal map can&apos;t answer</h2>
-        <div className="mt-8 grid gap-6 lg:grid-cols-3">
+        <h2 className="max-w-3xl text-3xl font-bold tracking-tight sm:text-4xl">Questions a normal map can&apos;t answer</h2>
+        <div className="mt-8 grid gap-6 md:grid-cols-2 xl:grid-cols-4">
           <Link href="/journey" className="group flex flex-col rounded-2xl border border-rule bg-surface p-6 hover:border-ink">
             <span className="text-sm font-bold tracking-wide text-brand uppercase">Same destination, different journey</span>
             <span className="mt-2 text-xl font-bold">Which way would you go?</span>
@@ -113,6 +113,15 @@ export default function Home() {
               {least.city}&apos;s {least.name}. See where the gaps are, and where a survey would help most.
             </span>
             <span className="mt-4 font-bold text-ink group-hover:underline">Explore the gaps →</span>
+          </Link>
+          <Link href="/divide" className="group flex flex-col rounded-2xl border border-rule bg-surface p-6 hover:border-ink">
+            <span className="text-sm font-bold tracking-wide text-brand uppercase">The accessibility divide</span>
+            <span className="mt-2 text-xl font-bold">Is every neighbourhood the same?</span>
+            <span className="mt-2 flex-1 text-ink-2">
+              Seattle keeps its own record of nearly 5,000 km of sidewalk. Compare its 13 neighbourhood districts on condition, missing ramps and
+              narrow sidewalks, with honest error bars.
+            </span>
+            <span className="mt-4 font-bold text-ink group-hover:underline">Compare neighbourhoods →</span>
           </Link>
         </div>
       </section>

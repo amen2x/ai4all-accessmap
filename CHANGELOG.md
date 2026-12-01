@@ -5,6 +5,11 @@ All notable changes to AccessMap. Dates are 2026.
 ## [2.1.0-dev] — unreleased (branch `feature/accessmap-v2`) — map-first, multi-source product
 
 ### Added (signature experiences)
+- `/divide`, the accessibility divide (`accessmap/divide.py`, `pipeline/build_divide.py`).
+  Compares Seattle's 13 neighbourhood districts on poor sidewalk, missing ramps, poor ramps,
+  narrow sidewalk and assessment coverage, with 500 m block-bootstrap intervals, a district
+  map and ranked interval plots. Districts are labelled higher or lower only when the whole
+  interval excludes the city rate.
 - Survey priorities (`accessmap/survey.py`, `pipeline/build_survey.py`). About 500 trips per
   region between real places identify the unknown crossings, kerbs and streets that matter
   most. They are shown as a resolution curve and a ranked list on `/coverage`, as an explorer

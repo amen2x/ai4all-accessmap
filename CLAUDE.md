@@ -14,7 +14,9 @@ unknown. Core surfaces:
   colouring, 3D terrain and elevation profiles.
 - Home page: "typical map vs what is documented" reveal, real destinations ("last 300 m"),
   and a guided tour (`/explore?tour=1`).
-- `/coverage`: how complete each region's documentation is (H3 hex grid).
+- `/divide`: "the accessibility divide": Seattle's 13 districts compared on the city's own
+  sidewalk/ramp inventory with block-bootstrap CIs (records, not residents).
+- `/coverage`: how complete each region's documentation is (H3 hex grid) and survey priorities.
 - `/methodology`: sources, evidence model, algorithms, new experiments (X1/X2), and the
   research archive (v1 pages: `/amsterdam`, `/check`, `/addresses`, `/research`).
 
@@ -56,6 +58,8 @@ See DEVELOPMENT.md. Short version:
 - Regions (all sources, cached): `python -m pipeline.build_regions` (`--refresh` re-downloads OSM)
 - Source experiments: `python -m pipeline.run_source_experiments`
 - Pedestrian graphs + elevation: `python -m pipeline.build_graphs` (AWS Terrain Tiles, cached)
+- Survey priorities: `python -m pipeline.build_survey` (after build_graphs)
+- Neighbourhood comparison: `python -m pipeline.build_divide` (SDOT citywide, cached)
 - v1/v2.0 pipeline: `python -m pipeline.fetch_data && python -m pipeline.build_web_data`
 - Web (run from `C:\...` upper-case path on Windows for Vitest): `npm test`, `npm run lint`,
   `npm run typecheck`, `npm run build`, `npm run test:e2e`
