@@ -266,6 +266,60 @@ export function ExploreMap(props: ExploreMapProps) {
     if (ready) setData("regions", regionOutlines(props.regions));
   }, [ready, props.regions]);
 
+  // Region buttons: HTML markers (keyboard-accessible) that make the study areas findable at
+  // world and city zoom; hidden once zoomed in close enough to see the outlines.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map) return;
+    let cancelled = false;
+    const markers: Array<{ remove: () => void }> = [];
+    import("maplibre-gl").then((ml) => {
+      if (cancelled) return;
+      const mk = (label: string, aria: string, at: [number, number], onClick: () => void, anchor: "center" | "top" | "bottom" = "center") => {
+        const el = document.createElement("button");
+        el.type = "button";
+        el.className = "rounded-full border-2 border-white bg-ink px-3 py-1 text-xs font-bold text-white shadow-lg hover:bg-brand-strong";
+        el.textContent = label;
+        el.setAttribute("aria-label", aria);
+        el.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          onClick();
+        });
+        markers.push(new ml.Marker({ element: el, anchor }).setLngLat(at).addTo(map));
+        return el;
+      };
+      // One button per city when zoomed out (cities with several areas would overlap)...
+      const cities = new Map<string, RegionMeta[]>();
+      for (const r of props.regions) cities.set(r.city, [...(cities.get(r.city) ?? []), r]);
+      const cityEls0 = [...cities.entries()].map(([city, rs]) => {
+        const at: [number, number] = [rs.reduce((a, r) => a + r.center[0], 0) / rs.length, rs.reduce((a, r) => a + r.center[1], 0) / rs.length];
+        return { city, at, rs };
+      });
+      // Nearby cities (e.g. New York and Washington) would overlap at world zoom: put the
+      // northern label above its point and the southern one below.
+      const near = (p: [number, number], q: [number, number]) => Math.abs(p[0] - q[0]) < 10 && Math.abs(p[1] - q[1]) < 8;
+      const cityEls = cityEls0.map(({ city, at, rs }) => {
+        const others = cityEls0.filter((c) => c.city !== city && near(c.at, at));
+        const anchor = !others.length ? "center" : others.some((c) => c.at[1] < at[1]) ? "bottom" : "top";
+        return mk(city, `Open ${city}`, at, () => latest.current.onRegionClick(rs[0].id), anchor);
+      });
+      // ...and one per study area at city zoom.
+      const regionEls = props.regions.map((r) => mk(r.name, `Open ${r.city}: ${r.name}`, r.center, () => latest.current.onRegionClick(r.id)));
+      const sync = () => {
+        const z = map.getZoom();
+        for (const el of cityEls) el.style.display = z < 7.5 ? "" : "none";
+        for (const el of regionEls) el.style.display = z >= 7.5 && z < 12.5 ? "" : "none";
+      };
+      sync();
+      map.on("zoom", sync);
+      markers.push({ remove: () => map.off("zoom", sync) });
+    });
+    return () => {
+      cancelled = true;
+      for (const m of markers) m.remove();
+    };
+  }, [ready, props.regions]);
+
   // Region data.
   useEffect(() => {
     if (!ready) return;
