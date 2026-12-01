@@ -83,12 +83,16 @@ corners, across 13 districts.
 - **Timing:** assessments are mostly from 2017 everywhere.
 - **Intervals:** spatial block bootstrap (500 m blocks).
 
-## Source disagreements (2026-11-30)
-Corners matched across the city inventory, OSM and Project Sidewalk (10 m, one-to-one, joined
-into corners) show where the sources contradict each other:
-- **Seattle:** 299 of 2,528 corners. Most common is Project Sidewalk alone saying "missing
-  ramp" (203). Many of these labels are older (e.g. 2017 imagery) than city assessments of a ramp.
-- **DC:** 113 of 2,529 corners. Most common is the 2016 city record alone saying "no ramp" (55).
+## Source disagreements (2026-11-30, robust matching)
+Records are linked only as mutual nearest neighbours within 10 m. Corners that chain two
+records of one source, or stretch beyond the radius, are excluded as ambiguous.
+- **Seattle:** 203 disagreements among 2,311 unambiguous corners (8.8%); 228 ambiguous
+  corners excluded.
+- **DC:** 89 disagreements among 2,368 corners (3.8%); 162 excluded.
+- **Old method:** the first version kept the first record of each chain and reported 299 and
+  113 disagreements, overstating Seattle by about a third.
+- **Radius sensitivity, 5–20 m:** the disagreement rate is 8.6–8.9% (Seattle) and 3.6–3.8% (DC),
+  and the Jaccard overlap of disagreeing records with the 10 m run is at least 0.89.
 
 ## Important technical decisions
 - **Small curated regions + live mode** instead of whole cities: sources can be cross-checked

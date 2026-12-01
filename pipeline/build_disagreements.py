@@ -4,10 +4,12 @@ Usage::
 
     python -m pipeline.build_disagreements
 
-For each region with SDOT or DC GIS ramps, matches city records, OpenStreetMap
-kerbs and Project Sidewalk ramp labels into corners (see
-``accessmap/disagreement.py``) and writes ``regions/<id>/disagreements.json``
-(a layer file), registering it in ``regions/index.json``.
+For each region with SDOT or DC GIS ramps, links city records, OpenStreetMap
+kerbs and Project Sidewalk ramp labels into corners with mutual-nearest-neighbour
+matching (see ``accessmap/disagreement.py``), keeps only unambiguous corners, and
+writes ``regions/<id>/disagreements.json`` (a layer file). Matching statistics
+and the radius sensitivity are stored in ``regions/index.json`` under
+``counts.disagreements``.
 """
 
 from __future__ import annotations
@@ -31,12 +33,15 @@ from pipeline.run_source_experiments import (
     ps_ramp_labels,
 )
 
+RADIUS = 10.0
+RADII = (5.0, 10.0, 15.0, 20.0)
 CLASSES = ["ramp", "no_ramp"]
 FIELDS = [
     L.enum("city", CLASSES),
     L.enum("osm", CLASSES),
     L.enum("crowd", CLASSES),
     L.string("pattern"),
+    L.number("diameter_m", 10),
     L.string("city_assessed"),
     L.string("crowd_image_date"),
     L.string("crowd_validation"),
@@ -44,7 +49,7 @@ FIELDS = [
 ]
 
 
-def build(region: regions.Region) -> dict:
+def sources_for(region: regions.Region):
     inv_name = "sdot" if "sdot" in region.sources else "dcgis"
     ramps = inv.sdot_ramps(region) if inv_name == "sdot" else inv.dc_ramps(region)
     ramps = [r for r in ramps if _in(r["lon"], r["lat"], region.bbox)]
@@ -63,30 +68,38 @@ def build(region: regions.Region) -> dict:
         ),
         "crowd": _items("crowd", labs, [PS_RAMP[x["label_type"]] for x in labs], lat0),
     }
-    corners = D.corners(src, radius=10.0)
+    return inv_name, src
+
+
+def build(region: regions.Region) -> dict:
+    inv_name, src = sources_for(region)
+    corners = D.corners(src, radius=RADIUS)
     recs, patterns = [], Counter()
     for c in corners:
-        verdict = D.classify(c, src)
-        if verdict != "disagree":
+        if c["status"] != "ok":
+            patterns[f"ambiguous: {c['status']}"] += 1
+            continue
+        m = c["members"]
+        if D.classify(m, src) != "disagree":
             patterns["agree"] += 1
             continue
-        lon = sum(src[n]["recs"][i]["lon"] for n, i in c.items()) / len(c)
-        lat = sum(src[n]["recs"][i]["lat"] for n, i in c.items()) / len(c)
-        stated = {n: src[n]["label"][i] for n, i in c.items()}
-        says_barrier = sorted(n for n, lab in stated.items() if lab == "no_ramp")
-        pattern = "+".join(says_barrier) + " say no ramp"
+        stated = {n: src[n]["label"][i] for n, i in m.items()}
+        pattern = (
+            "+".join(sorted(n for n, lab in stated.items() if lab == "no_ramp")) + " say no ramp"
+        )
         patterns[pattern] += 1
-        city = ramps[c["city"]] if "city" in c else None
-        crowd = labs[c["crowd"]] if "crowd" in c else None
-        kerb = kerbs[c["osm"]] if "osm" in c else None
+        city = src["city"]["recs"][m["city"]] if "city" in m else None
+        crowd = src["crowd"]["recs"][m["crowd"]] if "crowd" in m else None
+        kerb = src["osm"]["recs"][m["osm"]] if "osm" in m else None
         recs.append(
             {
-                "lon": lon,
-                "lat": lat,
+                "lon": sum(src[n]["recs"][i]["lon"] for n, i in m.items()) / len(m),
+                "lat": sum(src[n]["recs"][i]["lat"] for n, i in m.items()) / len(m),
                 "city": stated.get("city"),
                 "osm": stated.get("osm"),
                 "crowd": stated.get("crowd"),
                 "pattern": pattern,
+                "diameter_m": c["diameter"],
                 "city_assessed": city and city.get("assessed"),
                 "crowd_image_date": crowd and crowd.get("image_date"),
                 "crowd_validation": crowd
@@ -98,18 +111,22 @@ def build(region: regions.Region) -> dict:
         "id": "accessmap",
         "name": "AccessMap cross-source comparison (city inventory, OpenStreetMap, Project Sidewalk)",
         "evidence": "derived",
-        "method": "accessmap/disagreement.py",
+        "method": "accessmap/disagreement.py (mutual nearest neighbours, ambiguous corners excluded)",
         "inputs": [inv_name, "osm", "project_sidewalk"],
-        "radius_m": 10,
+        "radius_m": RADIUS,
     }
     write_json(
         paths.WEB_DATA / "regions" / region.id / "disagreements.json",
         L.encode_layer("disagreements", recs, FIELDS, "point", source),
     )
+    ok = sum(c["status"] == "ok" for c in corners)
     return {
-        "corners_compared": len(corners),
+        "radius_m": RADIUS,
+        "corners_compared": ok,
+        "ambiguous": len(corners) - ok,
         "disagreements": len(recs),
         "patterns": dict(patterns),
+        "sensitivity": D.sensitivity(src, radii=RADII, reference=RADIUS),
     }
 
 
@@ -120,7 +137,12 @@ def main() -> int:
         if not ({"sdot", "dcgis"} & set(region.sources)):
             continue
         res = build(region)
-        print(f"  {region.id}: {res}")
+        print(f"  {region.id}: {json.dumps({k: v for k, v in res.items() if k != 'sensitivity'})}")
+        for s in res["sensitivity"]:
+            print(
+                f"     r={s['radius_m']:>4}: ok {s['ok']}, dup {s['duplicate_source']}, stretched {s['stretched']}, "
+                f"disagree {s['disagreements']} ({s['disagreement_rate']}), jaccard {s['jaccard_vs_reference']}"
+            )
         for r in index["regions"]:
             if r["id"] == region.id:
                 r["files"] = sorted({*r["files"], "disagreements"})

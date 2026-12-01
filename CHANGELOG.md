@@ -8,7 +8,10 @@ All notable changes to AccessMap. Dates are 2026.
 - "Sources disagree" explorer layer (`accessmap/disagreement.py`, `pipeline/build_disagreements.py`).
   City ramp records, OSM kerbs and Project Sidewalk ramp labels are matched into corners. A
   corner is flagged when its sources contradict each other, and the flag shows each source's
-  claim, date and validation. Counts: Seattle 299 of 2,528 corners, DC 113 of 2,529. Links
+  claim, date and validation. Matching uses mutual nearest neighbours. Ambiguous corners
+  (two records from one source, or stretched chains) are excluded, and radius sensitivity is
+  reported. Counts: Seattle 203 of 2,311 corners, DC 89 of 2,368. A first version overstated
+  Seattle by about a third. Links
   that select a feature now open zoomed to it, and OSM links appear only for real OSM refs.
 - Performance: the home hero map loads lazily after first paint. Under 4× CPU throttling, mobile
   FCP drops from 2.7 s to 0.8 s with no layout shift. README gallery of the new experiences.

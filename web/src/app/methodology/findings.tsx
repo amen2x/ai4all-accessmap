@@ -4,6 +4,61 @@ import index from "../../../public/data/regions/index.json";
 
 import { X2Section } from "./x2";
 
+type Sens = { radius_m: number; ok: number; duplicate_source: number; stretched: number; disagreements: number; disagreement_rate: number | null; jaccard_vs_reference: number | null };
+
+function MatchingRobustness() {
+  const rows = index.regions
+    .map((r) => ({ city: r.city, d: (r.counts as Record<string, unknown>).disagreements as { sensitivity?: Sens[]; ambiguous: number; corners_compared: number } | undefined }))
+    .filter((x) => x.d?.sensitivity);
+  if (!rows.length) return null;
+  return (
+    <div className="space-y-2">
+      <h4 className="font-bold">Matching robustness</h4>
+      <p className="text-sm text-ink-2">
+        The &ldquo;Sources disagree&rdquo; layer links records only when they are mutual nearest neighbours, and drops any corner that chains two
+        records of the same source or stretches beyond the match radius, because such corners can produce false disagreements. A first version
+        that kept the first record of each chain reported about a third more disagreements in Seattle. The rate below barely moves between 5 and 20 m,
+        and the disagreeing records overlap strongly with the 10 m result (Jaccard), so the layer does not hinge on the radius.
+      </p>
+      <div className="overflow-x-auto rounded-lg border border-rule bg-surface" tabIndex={0}>
+        <table className="w-full min-w-[620px] text-sm">
+          <caption className="sr-only">Corner matching by radius</caption>
+          <thead>
+            <tr className="border-b border-rule text-left text-xs text-ink-3">
+              <th scope="col" className="px-3 py-2 font-normal">City</th>
+              <th scope="col" className="px-3 py-2 text-right font-normal">Radius</th>
+              <th scope="col" className="px-3 py-2 text-right font-normal">Corners matched</th>
+              <th scope="col" className="px-3 py-2 text-right font-normal">Excluded as ambiguous</th>
+              <th scope="col" className="px-3 py-2 text-right font-normal">Disagreements</th>
+              <th scope="col" className="px-3 py-2 text-right font-normal">Overlap with 10 m</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.flatMap(({ city, d }) =>
+              d!.sensitivity!.map((s) => (
+                <tr key={`${city}-${s.radius_m}`} className={`border-b border-rule/60 ${s.radius_m === 10 ? "font-bold" : ""}`}>
+                  <th scope="row" className="px-3 py-1.5 text-left font-normal">{city}</th>
+                  <td className="px-3 py-1.5 text-right font-mono tabular-nums">{s.radius_m} m</td>
+                  <td className="px-3 py-1.5 text-right font-mono tabular-nums">{s.ok.toLocaleString("en-US")}</td>
+                  <td className="px-3 py-1.5 text-right font-mono tabular-nums">{(s.duplicate_source + s.stretched).toLocaleString("en-US")}</td>
+                  <td className="px-3 py-1.5 text-right font-mono tabular-nums">
+                    {s.disagreements} ({s.disagreement_rate === null ? "–" : `${(s.disagreement_rate * 100).toFixed(1)}%`})
+                  </td>
+                  <td className="px-3 py-1.5 text-right font-mono tabular-nums">{s.jaccard_vs_reference === null ? "–" : s.jaccard_vs_reference.toFixed(2)}</td>
+                </tr>
+              )),
+            )}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs text-ink-3">
+        Most ambiguous corners hold two records from one source (for example two directional ramps at one corner, or kerb nodes on both sides of a
+        crossing) linked through a third source. They are excluded rather than guessed, so the layer under-reports rather than invents disagreements.
+      </p>
+    </div>
+  );
+}
+
 function disagreeSummary(): string {
   return index.regions
     .map((r) => {
@@ -257,6 +312,7 @@ export function Findings() {
           every matched corner where the sources contradict each other ({disagreeSummary()}), with each source&apos;s date, as a list of places
           worth checking on the ground.
         </p>
+        <MatchingRobustness />
       </div>
       <X2Section />
       <ul className="list-disc space-y-1 pl-6 text-sm text-ink-3">
