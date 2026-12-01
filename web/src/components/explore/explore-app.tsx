@@ -25,7 +25,7 @@ import {
   type LegendItem,
 } from "@/lib/explore-layers";
 import { DEFAULT_EXPLORE, parseExploreState, RADII, serializeExploreState, type ExploreState } from "@/lib/explore-state";
-import { loadLayer } from "@/lib/layers";
+import { loadLayer, type DecodedLayer } from "@/lib/layers";
 import { distanceM } from "@/lib/analysis";
 import { fetchLive, LIVE_RADIUS_M, toLiveLayers } from "@/lib/osm-live";
 import { bboxBounds, layerUrl, loadRegionsIndex, regionContaining, type RegionMeta, type RegionsIndex } from "@/lib/regions";
@@ -208,7 +208,8 @@ function ExploreReady({ index }: { index: RegionsIndex }) {
     setNotice(null);
     setOffer(null);
   };
-  const dest = ui.dest ? destinationById(ui.dest) : undefined;
+  const preset = ui.dest ? destinationById(ui.dest) : undefined;
+  const dest = preset ?? (ui.destName && ui.at && region ? { id: "search", name: ui.destName, regionId: region.id, lon: ui.at[0], lat: ui.at[1] } : undefined);
 
   const selectRegion = (id: string | null) => {
     const r = index.regions.find((x) => x.id === id) ?? null;
@@ -222,7 +223,7 @@ function ExploreReady({ index }: { index: RegionsIndex }) {
     const r = regionContaining(index, p.lon, p.lat);
     setFlyTo({ center: [p.lon, p.lat], zoom: p.zoom ?? 17, key: Date.now() });
     if (r) {
-      update({ region: r.id, at: [p.lon, p.lat], vs: null, sel: null, live: null, dest: null });
+      update({ region: r.id, at: [p.lon, p.lat], vs: null, sel: null, live: null, dest: null, destName: p.kind === "poi" || p.kind === "address" ? p.label : null });
       setNotice(null);
       setOffer(null);
     } else if (inLive([p.lon, p.lat])) {
@@ -261,7 +262,7 @@ function ExploreReady({ index }: { index: RegionsIndex }) {
     const c = viewCenter.current ?? region?.center;
     if (!c) return;
     const r = regionContaining(index, c[0], c[1]);
-    if (r) update({ region: r.id, at: c, vs: null, live: null, dest: null });
+    if (r) update({ region: r.id, at: c, vs: null, live: null, dest: null, destName: null });
     else if (inLive(c)) update({ at: c, vs: null });
     else setNotice("The map centre is outside the curated regions and the live area. Pan into a region, or search a place to load live data.");
   };
@@ -358,14 +359,18 @@ function ExploreReady({ index }: { index: RegionsIndex }) {
 
           {status === "loading" && ui.at && <Skeleton className="h-48" />}
           {dest && analysisA && !analysisB && (() => {
-            const from = DESTINATIONS.find((x) => x.regionId === dest.regionId && x.id !== dest.id);
+            const stop = nearestTransit(layers.osm_points, dest.lon, dest.lat);
+            const other = DESTINATIONS.find((x) => x.regionId === dest.regionId && x.id !== dest.id);
+            const from = stop ?? (other ? { name: other.name, lon: other.lon, lat: other.lat, distanceM: null } : null);
             if (!from) return null;
             const q = new URLSearchParams({ region: dest.regionId, a: `${from.lon},${from.lat}`, b: `${dest.lon},${dest.lat}`, an: from.name, bn: dest.name });
             return (
               <Link href={`/journey?${q.toString()}`} className="flex items-center justify-between rounded-lg border border-ink bg-surface px-4 py-3 font-bold hover:bg-sunken">
                 <span>
                   Compare journeys to {dest.name}
-                  <span className="block text-xs font-normal text-ink-3">from {from.name}: shortest, gentlest, step-free</span>
+                  <span className="block text-xs font-normal text-ink-3">
+                    from {stop ? `the nearest transit stop, ${from.name}${stop.distanceM ? ` (${Math.round(stop.distanceM)} m away)` : ""}` : from.name}: shortest, gentlest, step-free
+                  </span>
                 </span>
                 <span aria-hidden="true">→</span>
               </Link>
@@ -415,7 +420,7 @@ function ExploreReady({ index }: { index: RegionsIndex }) {
               setNotice(liveCenter ? `That spot is outside the ${LIVE_RADIUS_M} m live area.` : "That spot is outside the curated regions.");
               return;
             }
-            if (clickMode === "a") update({ region: r.id, at: p, vs: r.id === ui.region ? ui.vs : null, dest: null });
+            if (clickMode === "a") update({ region: r.id, at: p, vs: r.id === ui.region ? ui.vs : null, dest: null, destName: null });
             else if (clickMode === "b") {
               if (r.id !== ui.region) setNotice("Comparisons use one region's data; pick a spot in the same region.");
               else update({ vs: p });
@@ -674,4 +679,29 @@ function LiveSection({ center, status, message, counts }: { center: [number, num
       )}
     </section>
   );
+}
+
+const TRANSIT = /^(public_transport=(station|platform|stop_position)|railway=(station|subway_entrance|halt|tram_stop)|highway=bus_stop)$/;
+
+const STATION = /^(public_transport=station|railway=(station|subway_entrance|halt))$/;
+
+/**
+ * The transit stop someone would most likely arrive from: the nearest rail or subway station
+ * within 800 m if there is one, otherwise the nearest stop 80-600 m away (closer stops are
+ * effectively at the door). Names from OSM; null when none is mapped.
+ */
+function nearestTransit(points: DecodedLayer | undefined, lon: number, lat: number): { name: string; lon: number; lat: number; distanceM: number } | null {
+  if (!points) return null;
+  const pick = (re: RegExp, lo: number, hi: number) => {
+    let best: { name: string; lon: number; lat: number; distanceM: number } | null = null;
+    points.props.forEach((p, i) => {
+      if (p.kind !== "place" || !p.name || typeof p.category !== "string" || !re.test(p.category)) return;
+      const c = points.coords[i];
+      const d = distanceM(lon, lat, c[0], c[1]);
+      if (d < lo || d > hi) return;
+      if (!best || d < best.distanceM) best = { name: p.name as string, lon: c[0], lat: c[1], distanceM: d };
+    });
+    return best as { name: string; lon: number; lat: number; distanceM: number } | null;
+  };
+  return pick(STATION, 50, 800) ?? pick(TRANSIT, 80, 600);
 }

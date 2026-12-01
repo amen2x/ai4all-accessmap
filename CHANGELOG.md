@@ -5,6 +5,13 @@ All notable changes to AccessMap. Dates are 2026.
 ## [2.1.0-dev] — unreleased (branch `feature/accessmap-v2`) — map-first, multi-source product
 
 ### Added (signature experiences)
+- Home page "Same trip. Different needs." demo. Visitors pick how they get around (just walk,
+  can't use steps, hills wear me out, only trust what's documented). The route on real Seattle
+  sidewalks redraws itself with live distance, climbing, stairs and an elevation profile. It
+  loads lazily when scrolled into view.
+- Search finds places by category ("library", "hospital", "subway station"). Picking a place
+  or address opens "The last 300 m to …" with a journey comparison from the nearest rail
+  station (within 800 m) or transit stop (80–600 m).
 - "Sources disagree" explorer layer (`accessmap/disagreement.py`, `pipeline/build_disagreements.py`).
   City ramp records, OSM kerbs and Project Sidewalk ramp labels are matched into corners. A
   corner is flagged when its sources contradict each other, and the flag shows each source's

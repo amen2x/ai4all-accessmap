@@ -28,6 +28,10 @@ test("home page leads into the product", async ({ page }) => {
   await expect(page.getByRole("link", { name: "Take the 90-second tour" })).toBeVisible();
   await expect(page.getByRole("slider", { name: /Compare a typical map/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Seattle Central College/ })).toHaveAttribute("href", /dest=seattle-central-college/);
+  const demo = page.getByRole("radiogroup", { name: "How do you get around?" });
+  await demo.scrollIntoViewIfNeeded();
+  await demo.getByRole("radio", { name: /can't use steps/ }).click();
+  await expect(page.getByText(/(longer than the shortest walk|As short as the shortest walk)/)).toBeVisible({ timeout: 30_000 });
   await expectNoSeriousA11yViolations(page);
   expect(errors).toEqual([]);
 });

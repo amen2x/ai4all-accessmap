@@ -21,6 +21,8 @@ export interface PickedLocation {
   label: string;
   bbox?: [number, number, number, number] | null;
   zoom?: number;
+  /** Gazetteer kind for local results (place, street, poi, address). */
+  kind?: string;
 }
 
 type Status = "idle" | "loading" | "ready" | "error";
@@ -105,7 +107,7 @@ export function SearchBox({
   };
 
   const pickLocal = (r: LocationResult) => {
-    onPick({ lon: r.lon, lat: r.lat, label: r.name, zoom: r.kind === "place" ? 16 : 17.5 });
+    onPick({ lon: r.lon, lat: r.lat, label: r.name, zoom: r.kind === "place" ? 16 : 17.5, kind: r.kind });
     setQ(r.name);
     setFocused(false);
     setWorld(null);

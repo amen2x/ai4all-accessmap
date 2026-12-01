@@ -17,6 +17,8 @@ export interface ExploreState {
   live: [number, number] | null;
   /** Destination id (lib/destinations) that the analysis circle is centred on. */
   dest: string | null;
+  /** Name of a place picked from search, shown as the analysis destination. */
+  destName: string | null;
   /** Guided tour step (0-based) or null. */
   tour: number | null;
 }
@@ -33,6 +35,7 @@ export const DEFAULT_EXPLORE: ExploreState = {
   vs: null,
   live: null,
   dest: null,
+  destName: null,
   tour: null,
 };
 
@@ -65,6 +68,8 @@ export function parseExploreState(search: string): ExploreState {
   s.live = s.region ? null : point(q.get("live"));
   const dest = q.get("dest");
   if (dest && /^[a-z0-9-]{1,60}$/.test(dest) && s.at) s.dest = dest;
+  const dn = q.get("dn");
+  if (dn && s.at) s.destName = dn.replace(/[<>]/g, "").slice(0, 80);
   const tour = q.get("tour");
   if (tour !== null) s.tour = Math.max(0, Math.min(20, (Number(tour) || 1) - 1));
   const r = Number(q.get("r"));
@@ -87,6 +92,7 @@ export function serializeExploreState(s: ExploreState): string {
   if (s.at && s.radius !== DEFAULT_EXPLORE.radius) q.set("r", String(s.radius));
   if (s.live && !s.region) q.set("live", fmt(s.live));
   if (s.dest && s.at) q.set("dest", s.dest);
+  if (s.destName && s.at && !s.dest) q.set("dn", s.destName);
   if (s.tour !== null) q.set("tour", String(s.tour + 1));
   const str = q.toString().replace(/%2C/g, ",").replace(/%3A/g, ":");
   return str ? `?${str}` : "";

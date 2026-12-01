@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { RevealMapLazy as RevealMap } from "@/components/home/reveal-map-lazy";
+import { JourneyDemoLazy, RevealMapLazy as RevealMap } from "@/components/home/reveal-map-lazy";
 import { DESTINATIONS, destinationHref } from "@/lib/destinations";
 
 import index from "../../public/data/regions/index.json";
@@ -51,7 +51,21 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 2 · The last 300 metres */}
+      {/* 2 · Try it: same trip, different needs */}
+      <section aria-labelledby="demo-h" className="border-b border-rule">
+        <div className="mx-auto max-w-[1280px] px-4 py-12 sm:px-6">
+          <p className="text-sm font-bold tracking-wide text-brand uppercase">Try it</p>
+          <h2 id="demo-h" className="mt-1 max-w-3xl text-3xl font-bold tracking-tight sm:text-4xl">
+            Same trip. Different needs. Different route.
+          </h2>
+          <p className="mt-2 max-w-2xl text-lg text-ink-2">Choose how you get around and watch the route change on real Seattle sidewalks.</p>
+          <div className="mt-8">
+            <JourneyDemoLazy />
+          </div>
+        </div>
+      </section>
+
+      {/* 3 · The last 300 metres */}
       <section className="border-b border-rule bg-surface">
         <div className="mx-auto max-w-[1280px] px-4 py-10 sm:px-6">
           <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
@@ -83,7 +97,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 3 · Signature experiences */}
+      {/* 4 · Signature experiences */}
       <section className="mx-auto max-w-[1280px] px-4 py-14 sm:px-6">
         <h2 className="max-w-3xl text-3xl font-bold tracking-tight sm:text-4xl">Questions a normal map can&apos;t answer</h2>
         <div className="mt-8 grid gap-6 md:grid-cols-2 xl:grid-cols-4">
@@ -126,7 +140,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 4 · Why trust it */}
+      {/* 5 · Why trust it */}
       <section className="border-y border-rule bg-ink text-white">
         <div className="mx-auto grid max-w-[1280px] gap-10 px-4 py-14 sm:px-6 lg:grid-cols-[1fr_1.2fr]">
           <div className="space-y-4">
@@ -156,7 +170,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 5 · Story */}
+      {/* 6 · Story */}
       <section className="mx-auto grid max-w-[1280px] gap-10 px-4 py-14 sm:px-6 md:grid-cols-2">
         <div className="space-y-3">
           <h2 className="text-2xl font-bold tracking-tight">Where AccessMap came from</h2>

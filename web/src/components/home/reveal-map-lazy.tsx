@@ -18,3 +18,13 @@ const RevealMap = dynamic(() => import("./reveal-map").then((m) => m.RevealMap),
 export function RevealMapLazy(props: RevealMapProps) {
   return <RevealMap {...props} />;
 }
+
+const JourneyDemoInner = dynamic(() => import("./journey-demo").then((m) => m.JourneyDemo), {
+  ssr: false,
+  loading: () => <div className="h-[28rem] animate-pulse rounded-xl border border-rule bg-sunken" />,
+});
+
+/** The journey demo (MapLibre + routing) loads after first paint. */
+export function JourneyDemoLazy() {
+  return <JourneyDemoInner />;
+}

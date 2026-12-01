@@ -84,7 +84,29 @@ const KIND_PRIOR: Record<GazKind, number> = { place: 0.02, street: 0.015, poi: 0
 const numbers = (s: string): string[] => s.match(/\d+[a-z]?/g) ?? [];
 
 /** Search text for an entry: name plus detail (postcode / category), normalised. */
-const docText = (e: GazEntry) => `${e.name} ${e.kind === "address" && e.detail ? e.detail : ""}`;
+/** Human words for an OSM category, so "library" or "subway" finds places by type. */
+export function categoryWords(detail: string | null): string {
+  if (!detail || !detail.includes("=")) return "";
+  const [key, value] = detail.split("=");
+  const extra: Record<string, string> = {
+    subway_entrance: "subway metro station",
+    station: "station transit",
+    platform: "stop transit",
+    bus_stop: "bus stop",
+    hospital: "hospital medical",
+    clinic: "clinic medical doctor",
+    doctors: "doctor medical",
+    pharmacy: "pharmacy drugstore",
+    college: "college school",
+    university: "university school",
+    townhall: "town hall city hall",
+    community_centre: "community centre center",
+  };
+  return `${value.replace(/_/g, " ")} ${extra[value] ?? ""} ${key === "public_transport" ? "transit" : ""}`.trim();
+}
+
+/** Search text for an entry: name plus postcode (addresses) or category words (places). */
+const docText = (e: GazEntry) => `${e.name} ${e.kind === "address" && e.detail ? e.detail : e.kind === "poi" ? categoryWords(e.detail) : ""}`;
 
 export class Gazetteer {
   private tri: TrigramIndex;

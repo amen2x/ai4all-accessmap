@@ -77,6 +77,12 @@ describe("Gazetteer", () => {
     expect(g.search("nieuwmrkt")[0].name).toBe("Nieuwmarkt");
   });
 
+  it("finds places by category words", () => {
+    const g2 = new Gazetteer([e("poi", "Lemieux Library", "amenity=library"), e("poi", "Metro Center", "public_transport=station"), e("street", "Library Lane")]);
+    expect(g2.search("library").map((r) => r.name)).toContain("Lemieux Library");
+    expect(g2.search("subway station")[0].name).toBe("Metro Center");
+  });
+
   it("flags addresses whose house number differs", () => {
     const res = g.search("Kloveniersburgwal 99");
     expect(res.length).toBeGreaterThan(0);
