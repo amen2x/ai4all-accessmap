@@ -120,7 +120,9 @@ def fetch_city(
 
 
 def parse_speed_kmh(v: str | None) -> float | None:
-    """>>> [parse_speed_kmh(v) for v in ["25 mph", "50", "30 km/h", None, "walk"]]
+    """Speed limit in km/h (mph converted; unitless values are km/h); None if unparseable.
+
+    >>> [parse_speed_kmh(v) for v in ["25 mph", "50", "30 km/h", None, "walk"]]
     [40.2, 50.0, 30.0, None, None]
     """
     if not v:
@@ -280,7 +282,9 @@ def metrics(y: np.ndarray, p: np.ndarray) -> dict[str, float | None]:
 
 
 def spatial_blocks(df: pd.DataFrame, size: float = BLOCK_M) -> np.ndarray:
-    """>>> spatial_blocks(pd.DataFrame({"x": [0, 499, 501], "y": [0, 0, 0]})).tolist()
+    """Integer id of the square spatial block (``size`` metres) containing each row's x/y.
+
+    >>> spatial_blocks(pd.DataFrame({"x": [0, 499, 501], "y": [0, 0, 0]})).tolist()
     [0, 0, 1]
     """
     bx = np.floor(df["x"].to_numpy() / size).astype(np.int64)

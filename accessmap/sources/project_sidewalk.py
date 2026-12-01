@@ -36,7 +36,9 @@ def base_url(city: str) -> str:
 
 
 def validation_status(agree: int, disagree: int) -> str:
-    """>>> validation_status(3, 0), validation_status(1, 2), validation_status(0, 0), validation_status(1, 1)
+    """Agreed if validators agree more than they disagree; unvalidated if nobody voted.
+
+    >>> validation_status(3, 0), validation_status(1, 2), validation_status(0, 0), validation_status(1, 1)
     ('agreed', 'disputed', 'unvalidated', 'disputed')
     """
     if agree == 0 and disagree == 0:

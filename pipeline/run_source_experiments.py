@@ -475,7 +475,9 @@ def x1_pmr_region(region: regions.Region) -> dict[str, Any] | None:
 
 
 def _width_bin(cat: str) -> tuple[float, float]:
-    """>>> _width_bin("<0.6m"), _width_bin("0.8-1.0m"), _width_bin(">1.6m")
+    """(lower, upper) metres of a PMR width category label.
+
+    >>> _width_bin("<0.6m"), _width_bin("0.8-1.0m"), _width_bin(">1.6m")
     ((0.0, 0.6), (0.8, 1.0), (1.6, inf))
     """
     c = cat.removesuffix("m")
