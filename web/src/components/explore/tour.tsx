@@ -57,7 +57,7 @@ export const TOUR: TourStep[] = [
   },
   {
     title: "The last 300 metres to a college",
-    patch: { region: SEA, layers: L("paths", "crossings", "barriers"), at: SCC, radius: 300, vs: null, sel: null, dest: "seattle-central-college" },
+    patch: { region: SEA, layers: L("paths", "crossings", "barriers", "entrances"), at: SCC, radius: 300, vs: null, sel: null, dest: "seattle-central-college" },
     camera: { center: SCC, zoom: 16.2 },
     body: ({ analysis: a }) =>
       a ? (
@@ -65,7 +65,10 @@ export const TOUR: TourStep[] = [
           Within 300 m of Seattle Central College: {n(a.crossings.total)} crossings, of which {n(a.crossings.kerbStatus.step_free)} are documented
           step-free, {n(a.crossings.kerbStatus.raised)} have a raised kerb and{" "}
           {n((a.crossings.kerbStatus.undocumented ?? 0) + (a.crossings.kerbStatus.kerb_type_unknown ?? 0))} are unknown. {n(a.steps.count)} stairways (OSM step
-          segments) are mapped. The panel lists the nearest documented barriers.
+          segments) are mapped.{" "}
+          {a.entrances.length
+            ? `Of the ${a.entrances.length} entrances mapped near the centre, ${a.entrances.filter((e) => e.stepFree === true).length} are documented as step-free.`
+            : "No entrances are mapped near the centre, so whether the door is step-free is unknown."}
         </>
       ) : (
         <>Loading the area around Seattle Central College…</>
@@ -97,6 +100,21 @@ export const TOUR: TourStep[] = [
         </>
       );
     },
+  },
+  {
+    title: "New York measured every ramp",
+    patch: { region: "nyc-lower-east-side", layers: L("paths", "ramps"), at: [-73.99003, 40.71878], radius: 300, vs: null, sel: null, dest: "tenement-museum" },
+    camera: { center: [-73.99003, 40.71878], zoom: 16.4 },
+    body: ({ analysis: a }) =>
+      a?.ramps && a.ramps.measured ? (
+        <>
+          Around the Tenement Museum, New York&apos;s transportation department measured {n(a.ramps.measured)} curb ramps from street imagery.{" "}
+          {n(a.ramps.steep)} are steeper than the 8.33% guideline (ringed in orange) and {n(a.ramps.noWarning)} have no detectable warning surface.
+          Click a ramp to see its slope, width and the lip at the gutter. The city stresses these are measurements, not compliance findings.
+        </>
+      ) : (
+        <>Loading New York&apos;s ramp survey…</>
+      ),
   },
   {
     title: "Same destination, different journey",

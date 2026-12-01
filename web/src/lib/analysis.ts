@@ -46,7 +46,7 @@ export interface AreaAnalysis {
   places: { count: number; wheelchair: Tally };
   elevators: number;
   ps: null | { labels: Tally; disputed: number; auditedM: number; problemsBySeverity: Tally };
-  ramps: null | { presence: Tally; condition: Tally };
+  ramps: null | { presence: Tally; condition: Tally; measured: number; steep: number; noWarning: number };
   sidewalks: null | { totalM: number; conditionM: Tally; narrowM: number };
   documentation: Share[];
   /** Nearest documented barriers and problems, for keyboard access to map features. */
@@ -196,12 +196,17 @@ export function analyzeArea(layers: RegionLayers, lon: number, lat: number, radi
 
   let ramps: AreaAnalysis["ramps"] = null;
   if (layers.ramps) {
-    ramps = { presence: {}, condition: {} };
+    ramps = { presence: {}, condition: {}, measured: 0, steep: 0, noWarning: 0 };
     const acc = ramps;
     eachPoint(layers.ramps, lon, lat, radiusM, (p, i, d) => {
       if (p.presence === "missing") near("ramps", i, "Corner without a curb ramp (city record)", d, layers.ramps!.coords[i]);
       bump(acc.presence, p.presence as string);
       if (p.presence === "present") bump(acc.condition, p.condition as string | null);
+      if (typeof p.running_slope_pct === "number") {
+        acc.measured++;
+        if (Math.abs(p.running_slope_pct) > 8.33) acc.steep++;
+        if (p.dws === "missing") acc.noWarning++;
+      }
     });
   }
 

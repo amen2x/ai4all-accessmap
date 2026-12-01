@@ -50,11 +50,13 @@ FIELDS = [
 
 
 def sources_for(region: regions.Region):
-    inv_name = "sdot" if "sdot" in region.sources else "dcgis"
-    ramps = inv.sdot_ramps(region) if inv_name == "sdot" else inv.dc_ramps(region)
+    inv_name = next(s for s in ("sdot", "dcgis", "nycdot") if s in region.sources)
+    ramps = {"sdot": inv.sdot_ramps, "dcgis": inv.dc_ramps, "nycdot": inv.nyc_ramps}[inv_name](
+        region
+    )
     ramps = [r for r in ramps if _in(r["lon"], r["lat"], region.bbox)]
     kerbs = osm_kerbs(region)
-    labs = ps_ramp_labels(region, agreed_only=False)
+    labs = ps_ramp_labels(region, agreed_only=False) if region.project_sidewalk else []
     lat0 = region.center[1]
     src = {
         "city": _items(
@@ -112,7 +114,7 @@ def build(region: regions.Region) -> dict:
         "name": "AccessMap cross-source comparison (city inventory, OpenStreetMap, Project Sidewalk)",
         "evidence": "derived",
         "method": "accessmap/disagreement.py (mutual nearest neighbours, ambiguous corners excluded)",
-        "inputs": [inv_name, "osm", "project_sidewalk"],
+        "inputs": [inv_name, "osm", *(["project_sidewalk"] if region.project_sidewalk else [])],
         "radius_m": RADIUS,
     }
     write_json(
@@ -134,7 +136,7 @@ def main() -> int:
     index_path = paths.WEB_DATA / "regions" / "index.json"
     index = json.loads(index_path.read_text(encoding="utf-8"))
     for region in regions.REGIONS:
-        if not ({"sdot", "dcgis"} & set(region.sources)):
+        if not ({"sdot", "dcgis", "nycdot"} & set(region.sources)):
             continue
         res = build(region)
         print(f"  {region.id}: {json.dumps({k: v for k, v in res.items() if k != 'sensitivity'})}")
