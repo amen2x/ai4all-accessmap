@@ -372,7 +372,14 @@ def build_region(region: regions.Region, refresh: bool) -> dict[str, Any]:
         "notes": region.notes,
         # survey_targets.json is written by pipeline.build_survey (after build_graphs)
         "files": sorted(
-            [*files, *(["survey_targets"] if (out_dir / "survey_targets.json").exists() else [])]
+            [
+                *files,
+                *(
+                    x
+                    for x in ("survey_targets", "disagreements")
+                    if (out_dir / f"{x}.json").exists()
+                ),
+            ]
         ),
         "sources": present,
         "osm_fetched_at": osm_src.get("fetched_at"),

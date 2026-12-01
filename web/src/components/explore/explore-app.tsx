@@ -9,6 +9,7 @@ import { decodeSegments, loadJson, type SegmentsFile, type SegmentStore } from "
 import {
   BARRIER_LEGEND,
   SURVEY_LEGEND,
+  DISAGREE_LEGEND,
   COVERAGE_LEGEND,
   CROSSING_LEGEND,
   KERB_LEGEND,
@@ -41,6 +42,7 @@ import { SearchBox, type PickedLocation } from "./search-box";
 
 const LEGENDS: Partial<Record<LayerKey, LegendItem[]>> = {
   survey: SURVEY_LEGEND,
+  disagree: DISAGREE_LEGEND,
   coverage: COVERAGE_LEGEND,
   crossings: CROSSING_LEGEND,
   kerbs: KERB_LEGEND,
@@ -52,7 +54,7 @@ const LEGENDS: Partial<Record<LayerKey, LegendItem[]>> = {
   pmr: PMR_LEGEND,
 };
 
-const DATA_FILES = ["osm_paths", "osm_points", "ps_labels", "ps_streets", "ramps", "sidewalks", "coverage", "survey_targets"] as const;
+const DATA_FILES = ["osm_paths", "osm_points", "ps_labels", "ps_streets", "ramps", "sidewalks", "coverage", "survey_targets", "disagreements"] as const;
 
 type Load = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; index: RegionsIndex };
 
@@ -173,6 +175,16 @@ function ExploreReady({ index }: { index: RegionsIndex }) {
   }, [ui]);
 
   // Initial camera: the selected region or analysis point from the URL.
+  // A shared link with a selected feature (and no analysis circle) opens zoomed to that feature.
+  const flewToSel = useRef(false);
+  useEffect(() => {
+    if (flewToSel.current || !ui.sel || ui.at || status !== "ready") return;
+    flewToSel.current = true;
+    const file = LAYERS.find((l) => l.key === ui.sel!.layer)?.file;
+    const c = file ? layers[file]?.coords[ui.sel.index] : undefined;
+    if (c) queueMicrotask(() => setFlyTo({ center: [c[0], c[1]], zoom: 18, key: Date.now() }));
+  }, [ui.sel, ui.at, status, layers]);
+
   const didInit = useRef(false);
   useEffect(() => {
     if (didInit.current) return;

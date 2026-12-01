@@ -73,13 +73,13 @@ export const TOUR: TourStep[] = [
   },
   {
     title: "Three sources, one corner",
-    patch: { region: SEA, layers: L("paths", "crossings", "ps", "ramps"), at: null, sel: null, dest: null },
+    patch: { region: SEA, layers: L("paths", "crossings", "ps", "ramps", "disagree"), at: null, sel: null, dest: null },
     camera: { center: [-122.3209, 47.6152], zoom: 17.6 },
     body: () => (
       <>
         Volunteer mappers (dots), people labelling street photos (Project Sidewalk) and the city&apos;s own ramp inventory all describe these
         corners. Matched corner by corner, OpenStreetMap and Project Sidewalk {agreeWord(kappa("osm_vs_ps"))}; the city inventory and OpenStreetMap{" "}
-        {agreeWord(kappa("inventory_vs_osm"))}. That is why AccessMap shows each source separately, with its date.
+        {agreeWord(kappa("inventory_vs_osm"))}. Ringed corners are where they contradict each other. That is why AccessMap shows each source separately, with its date.
       </>
     ),
   },

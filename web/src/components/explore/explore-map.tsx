@@ -65,9 +65,11 @@ const INTERACTIVE: Record<string, LayerKey> = {
   "x-ps-streets": "psStreets",
   "x-coverage": "coverage",
   "x-survey": "survey",
+  "x-disagree": "disagree",
 };
 
 const SOURCE_OF: Record<LayerKey, string> = {
+  disagree: "disagreements",
   survey: "survey_targets",
   coverage: "coverage",
   paths: "osm_paths",
@@ -140,6 +142,7 @@ export function layerSpecs(): LayerSpecification[] {
     { id: "x-places", type: "circle", source: "osm_points", filter: ["all", kindFilter("place"), ["!=", ["get", "name"], null]], paint: { "circle-radius": radius(3.6), "circle-color": ["case", ["any", ["==", ["get", "wheelchair"], null], ["==", ["get", "wheelchair"], "limited"]], C.paper, placeColor], "circle-stroke-color": placeColor, "circle-stroke-width": ["case", ["==", ["get", "wheelchair"], null], 1.2, 1.8] } },
     { id: "x-ps", type: "circle", source: "ps_labels", filter: ["!=", ["get", "validation"], "disputed"], paint: { "circle-radius": zoomScaled([1.44, 3.2, 6.4], PS_SIZE), "circle-color": ["case", ["==", ["get", "validation"], "unvalidated"], C.paper, psColor], "circle-stroke-color": ["case", ["==", ["get", "validation"], "unvalidated"], psColor, C.paper], "circle-stroke-width": 1.4 } },
     { id: "x-survey", type: "circle", source: "survey_targets", paint: { "circle-radius": ["interpolate", ["linear"], ["get", "trips_through"], 1, 6, 20, 11, 80, 18], "circle-color": C.violet, "circle-opacity": 0.85, "circle-stroke-color": C.paper, "circle-stroke-width": 2 } },
+    { id: "x-disagree", type: "circle", source: "disagreements", paint: { "circle-radius": radius(6), "circle-color": C.paper, "circle-stroke-color": C.ink, "circle-stroke-width": 2.6 } },
     { id: "x-circle-fill", type: "fill", source: "circles", filter: ["!=", ["get", "id"], "live"], paint: { "fill-color": ["match", ["get", "id"], "a", C.brand, C.violet], "fill-opacity": 0.07 } },
     { id: "x-circle-line", type: "line", source: "circles", paint: { "line-color": ["match", ["get", "id"], "a", C.brand, "live", C.ink3, C.violet], "line-width": ["match", ["get", "id"], "live", 1.2, 2], "line-dasharray": [2, 1] } },
     { id: "x-sel-line", type: "line", source: "selection", filter: ["==", ["geometry-type"], "LineString"], paint: { "line-color": "#ffc83d", "line-width": lw(7), "line-opacity": 0.95 } },
@@ -167,9 +170,10 @@ const VISIBILITY: Record<string, LayerKey | "always"> = {
   "x-places": "places",
   "x-ps": "ps",
   "x-survey": "survey",
+  "x-disagree": "disagree",
 };
 
-const SOURCES = ["regions", "survey_targets", "coverage", "ps_streets", "sidewalks", "pmr", "osm_paths", "ramps", "osm_points", "ps_labels", "circles", "selection"];
+const SOURCES = ["regions", "disagreements", "survey_targets", "coverage", "ps_streets", "sidewalks", "pmr", "osm_paths", "ramps", "osm_points", "ps_labels", "circles", "selection"];
 
 export function ExploreMap(props: ExploreMapProps) {
   const container = useRef<HTMLDivElement>(null);
@@ -262,7 +266,7 @@ export function ExploreMap(props: ExploreMapProps) {
     if (!ready) return;
     const d = props.data;
     setData("coverage", d.coverage ? toGeoJsonCached(d.coverage) : EMPTY);
-    for (const id of ["osm_paths", "osm_points", "ps_labels", "ps_streets", "ramps", "sidewalks", "survey_targets"]) {
+    for (const id of ["osm_paths", "osm_points", "ps_labels", "ps_streets", "ramps", "sidewalks", "survey_targets", "disagreements"]) {
       const layer = d[id];
       setData(id, layer ? toGeoJsonCached(layer) : EMPTY);
     }

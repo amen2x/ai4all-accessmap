@@ -83,6 +83,13 @@ corners, across 13 districts.
 - **Timing:** assessments are mostly from 2017 everywhere.
 - **Intervals:** spatial block bootstrap (500 m blocks).
 
+## Source disagreements (2026-11-30)
+Corners matched across the city inventory, OSM and Project Sidewalk (10 m, one-to-one, joined
+into corners) show where the sources contradict each other:
+- **Seattle:** 299 of 2,528 corners. Most common is Project Sidewalk alone saying "missing
+  ramp" (203). Many of these labels are older (e.g. 2017 imagery) than city assessments of a ramp.
+- **DC:** 113 of 2,529 corners. Most common is the 2016 city record alone saying "no ramp" (55).
+
 ## Important technical decisions
 - **Small curated regions + live mode** instead of whole cities: sources can be cross-checked
   where they overlap, the static bundle stays small, and OSM-only live mode covers the rest.

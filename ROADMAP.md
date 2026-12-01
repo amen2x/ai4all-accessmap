@@ -43,7 +43,7 @@ multi-source accessibility-infrastructure product. ✅ done · 🔄 in progress 
 ## Milestone 8 — Depth (next, in priority order)
 - ⏳ More regions with authoritative data (NYC ramp survey; Chicago, Pittsburgh)
 - ⏳ Derived slope from elevation models (AHN, 3DEP), validated against PS grade and SDOT cross-slope
-- ⏳ Source-disagreement layer ("to verify" corners) from X1 matches
+- ✅ Source-disagreement layer: corners where city records, OSM and Project Sidewalk contradict each other (Seattle 299/2,528, DC 113/2,529)
 - ⏳ X2 follow-up with sidewalk-level features and effort-aware labels
 - ⏳ Data freshness indicators (OSM edit dates, imagery dates) in details and coverage
 - ⏳ Web Worker for gazetteer indexing if low-end devices show jank

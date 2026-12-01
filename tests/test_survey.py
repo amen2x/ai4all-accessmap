@@ -40,3 +40,15 @@ def test_resolution_curve_is_monotonic_in_built_outputs():
             s["trips_routed"] * (1 - s["baseline_resolved_share"])
         )
         assert all(t["kind"] in ("crossing", "kerb", "street") for t in s["targets"])
+
+
+def test_disagreement_layers_only_contain_contradictions():
+    from accessmap import layers
+
+    files = sorted((paths.WEB_DATA / "regions").glob("*/disagreements.json"))
+    if not files:
+        pytest.skip("disagreements not built")
+    for f in files:
+        for r in layers.decode_layer(json.loads(f.read_text(encoding="utf-8"))):
+            stated = {r[k] for k in ("city", "osm", "crowd") if r[k] is not None}
+            assert stated == {"ramp", "no_ramp"}, (f.parent.name, r)

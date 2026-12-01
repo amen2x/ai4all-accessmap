@@ -54,7 +54,7 @@ const m = (x: unknown, digits = 2) => (typeof x === "number" ? `${x.toFixed(digi
 const label = (s: unknown) => (typeof s === "string" ? s.replace(/_/g, " ") : null);
 
 function osmLink(ref: unknown): string | null {
-  if (typeof ref !== "string") return null;
+  if (typeof ref !== "string" || !/^[nwr]\d+$/.test(ref)) return null;
   const type = { n: "node", w: "way", r: "relation" }[ref[0]];
   return type ? `https://www.openstreetmap.org/${type}/${ref.slice(1)}` : null;
 }
@@ -166,6 +166,18 @@ function describe(layer: LayerKey, p: Props): { title: string; rows: Row[] } {
           { label: "Assessed", value: v(p.assessed) },
         ],
       };
+    case "disagree": {
+      const say = (c: unknown, yes: string, no: string) => (c === "ramp" ? yes : c === "no_ramp" ? no : null);
+      return {
+        title: "Sources disagree at this corner",
+        rows: [
+          { label: "City inventory", value: say(p.city, "ramp recorded", "no ramp recorded"), evidence: "inventory", note: p.city_assessed ? `Assessed ${p.city_assessed}.` : undefined },
+          { label: "OpenStreetMap", value: say(p.osm, "step-free kerb", "raised kerb"), evidence: "documented" },
+          { label: "Project Sidewalk", value: say(p.crowd, "curb ramp", "missing curb ramp"), evidence: "crowd_audit", note: [p.crowd_validation, p.crowd_image_date ? `imagery ${p.crowd_image_date}` : null].filter(Boolean).join("; ") || undefined },
+          { label: "Why it matters", value: "At least one source is wrong or out of date. Worth checking on the ground." },
+        ],
+      };
+    }
     case "survey": {
       const what = { crossing: "Crossing with unknown kerbs", kerb: "Kerb of unknown type", street: "Street without mapped sidewalks" }[p.kind as string] ?? "Unknown element";
       return {
@@ -233,7 +245,7 @@ export function FeatureDetail({
     const p = data?.props[index];
     if (!p) return null;
     ({ title, rows } = describe(layer, p));
-    link = osmLink(p.osm);
+    link = osmLink(layer === "disagree" ? p.osm_ref : p.osm);
   }
 
   const known = rows.filter((r) => r.value !== null);

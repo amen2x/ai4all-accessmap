@@ -71,7 +71,12 @@ def main() -> int:
             res["targets"],
             TARGET_FIELDS,
             "point",
-            {"id": "accessmap", "evidence": "derived", "method": "accessmap/survey.py"},
+            {
+                "id": "accessmap",
+                "name": "AccessMap survey priorities (sample trips)",
+                "evidence": "derived",
+                "method": "accessmap/survey.py",
+            },
         )
         write_json(paths.WEB_DATA / "regions" / region.id / "survey_targets.json", layer)
         built.append(region.id)

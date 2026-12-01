@@ -24,7 +24,7 @@ export const C = {
   violet: "#6b5b95",
 } as const;
 
-export type LayerKey = "survey" | "coverage" | "paths" | "crossings" | "kerbs" | "barriers" | "places" | "ps" | "psStreets" | "ramps" | "sidewalks" | "pmr";
+export type LayerKey = "disagree" | "survey" | "coverage" | "paths" | "crossings" | "kerbs" | "barriers" | "places" | "ps" | "psStreets" | "ramps" | "sidewalks" | "pmr";
 
 export interface LegendItem {
   label: string;
@@ -42,6 +42,7 @@ export interface LayerDef {
 }
 
 export const LAYERS: LayerDef[] = [
+  { key: "disagree", file: "disagreements", label: "Sources disagree", group: "Analysis", description: "Corners where the city inventory, OpenStreetMap and Project Sidewalk contradict each other about the ramp. Worth checking on the ground.", defaultOn: false },
   { key: "survey", file: "survey_targets", label: "Survey priorities", group: "Analysis", description: "Unknown crossings, kerbs and streets that the most sample trips between real places depend on. Bigger = more trips.", defaultOn: false },
   { key: "coverage", file: "coverage", label: "Documentation coverage", group: "Analysis", description: "Share of crossings, path length and places that carry accessibility tags in OpenStreetMap, per hexagon (~0.1 km²).", defaultOn: false },
   { key: "paths", file: "osm_paths", label: "Sidewalks & paths", group: "OpenStreetMap", description: "Pedestrian ways mapped in OpenStreetMap.", defaultOn: true },
@@ -199,6 +200,8 @@ export const PMR_LEGEND: LegendItem[] = [
 ];
 
 // ------------------------------------------------------------------ coverage
+
+export const DISAGREE_LEGEND: LegendItem[] = [{ label: "Sources contradict each other here", color: C.ink, shape: "ring" }];
 
 export const SURVEY_LEGEND: LegendItem[] = [
   { label: "Unknown that sample trips depend on (larger = more trips)", color: C.violet, shape: "dot" },

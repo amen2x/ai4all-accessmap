@@ -60,6 +60,7 @@ See DEVELOPMENT.md. Short version:
 - Pedestrian graphs + elevation: `python -m pipeline.build_graphs` (AWS Terrain Tiles, cached)
 - Survey priorities: `python -m pipeline.build_survey` (after build_graphs)
 - Neighbourhood comparison: `python -m pipeline.build_divide` (SDOT citywide, cached)
+- Source disagreements: `python -m pipeline.build_disagreements` (after build_regions; registers its layer in index.json)
 - v1/v2.0 pipeline: `python -m pipeline.fetch_data && python -m pipeline.build_web_data`
 - Web (run from `C:\...` upper-case path on Windows for Vitest): `npm test`, `npm run lint`,
   `npm run typecheck`, `npm run build`, `npm run test:e2e`

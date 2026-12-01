@@ -22,6 +22,7 @@ python -m pipeline.run_source_experiments  # X1 cross-source agreement, X2 cross
 python -m pipeline.build_graphs        # pedestrian graphs + DEM grades -> regions/<id>/graph.json
 python -m pipeline.build_survey        # survey priorities -> regions/<id>/survey*.json (needs graphs)
 python -m pipeline.build_divide        # Seattle neighbourhood comparison -> data/divide/seattle.json
+python -m pipeline.build_disagreements # corners where sources contradict -> regions/<id>/disagreements.json
 python -m pipeline.fetch_data          # data/raw/accessibility_dataset.gpkg (sha256-checked)
 python -m pipeline.build_web_data      # web/public/data/** + web/src/lib/__fixtures__/**
 python -m pipeline.run_experiments     # ~15 min on CPU; --no-semantic skips ModernBERT (much faster)
