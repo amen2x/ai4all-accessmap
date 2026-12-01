@@ -353,6 +353,74 @@ def kerb_status(values: list[str]) -> str:
     return "kerb_type_unknown"
 
 
+def entrance_query(region: Region) -> str:
+    """Building entrances, fetched separately so the main query (and its cache) stays unchanged.
+
+    ``out body`` is required: ``out tags`` omits node coordinates.
+
+    >>> "out body" in entrance_query(__import__("accessmap.regions").regions.REGIONS[0])
+    True
+    """
+    return f"[out:json][timeout:120][bbox:{region.overpass_bbox()}];node[entrance];out body qt;"
+
+
+def fetch_entrances(region: Region, *, refresh: bool = False) -> list[dict[str, Any]]:
+    q = entrance_query(region)
+    body = fetch_json(
+        "osm", OVERPASS, data={"data": q}, mirrors=MIRRORS, refresh=refresh, timeout=180
+    )
+    return body["elements"]
+
+
+def parse_entrances(elements: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Entrance nodes with their accessibility tags.
+
+    Step-free when tagged wheelchair=yes/designated or step_count=0; not step-free when
+    wheelchair=no or step_count>0; otherwise unknown.
+
+    >>> e = parse_entrances([{"type": "node", "id": 1, "lon": 0, "lat": 0, "tags": {"entrance": "main", "step_count": "2"}}])[0]
+    >>> e["entrance"], e["step_count"], e["step_free"]
+    ('main', 2, False)
+    >>> parse_entrances([{"type": "node", "id": 2, "lon": 0, "lat": 0, "tags": {"entrance": "yes", "wheelchair": "yes"}}])[0]["step_free"]
+    True
+    """
+    out = []
+    for el in elements:
+        if el.get("type") != "node" or "lat" not in el:
+            continue
+        t = el.get("tags") or {}
+        if not t.get("entrance") or t.get("access") in ("private", "no"):
+            continue
+        steps = int(t["step_count"]) if t.get("step_count", "").isdigit() else None
+        wc = S.pick(t.get("wheelchair"), S.WHEELCHAIR)
+        if wc in ("yes", "designated") or steps == 0:
+            step_free = True
+        elif wc == "no" or (steps is not None and steps > 0):
+            step_free = False
+        else:
+            step_free = None
+        out.append(
+            {
+                "kind": "entrance",
+                "osm": f"n{el['id']}",
+                "id": el["id"],
+                "lon": el["lon"],
+                "lat": el["lat"],
+                "entrance": t["entrance"] if t["entrance"] in S.ENTRANCE_TYPES else "other",
+                "wheelchair": wc,
+                "step_count": steps,
+                "step_free": step_free,
+                "door": t.get("door"),
+                "automatic_door": t.get("automatic_door")
+                if t.get("automatic_door") not in (None, "")
+                else None,
+                "door_width_m": S.parse_length_m(t.get("door:width") or t.get("width")),
+                "name": t.get("name") or t.get("ref"),
+            }
+        )
+    return out
+
+
 def crossing_units(parsed: dict[str, list[dict[str, Any]]]) -> list[dict[str, Any]]:
     """One record per pedestrian crossing, with all kerb evidence combined.
 

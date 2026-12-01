@@ -113,6 +113,12 @@ OSM_POINT_FIELDS = [
     L.enum("wheelchair", S.WHEELCHAIR),
     L.string("name"),
     L.string("category"),
+    L.enum("entrance", S.ENTRANCE_TYPES),
+    L.number("step_count"),
+    L.boolean("step_free"),
+    L.string("door"),
+    L.string("automatic_door"),
+    L.number("door_width_m", 100),
     L.string("osm"),
 ]
 RAMP_FIELDS = [
@@ -238,6 +244,11 @@ def build_region(region: regions.Region, refresh: bool) -> dict[str, Any]:
         p for p in parsed["points"] if p["kind"] != "crossing" and in_bbox(p["lon"], p["lat"], bbox)
     ]
     pts += [{"kind": "crossing", **u} for u in units if in_bbox(u["lon"], u["lat"], bbox)]
+    pts += [
+        e
+        for e in osm.parse_entrances(osm.fetch_entrances(region, refresh=refresh))
+        if in_bbox(e["lon"], e["lat"], bbox)
+    ]
     files["osm_points"] = L.encode_layer("osm_points", pts, OSM_POINT_FIELDS, "point", osm_src)
     counts["osm"] = {
         "paths": dict(Counter(p["kind"] for p in opaths)),

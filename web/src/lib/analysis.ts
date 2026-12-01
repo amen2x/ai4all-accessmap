@@ -51,10 +51,12 @@ export interface AreaAnalysis {
   documentation: Share[];
   /** Nearest documented barriers and problems, for keyboard access to map features. */
   nearby: NearbyItem[];
+  /** Mapped entrances within ENTRANCE_RADIUS_M of the centre, nearest first. */
+  entrances: Array<{ index: number; name: string | null; type: string | null; stepFree: boolean | null; steps: number | null; distanceM: number; lon: number; lat: number }>;
 }
 
 export interface NearbyItem {
-  layer: "crossings" | "paths" | "barriers" | "ps" | "ramps";
+  layer: "crossings" | "paths" | "barriers" | "ps" | "ramps" | "entrances";
   index: number;
   label: string;
   distanceM: number;
@@ -63,6 +65,7 @@ export interface NearbyItem {
 }
 
 export const NEARBY_LIMIT = 12;
+export const ENTRANCE_RADIUS_M = 60;
 
 /** Segment lengths of a flat line whose midpoints fall within the circle. */
 function lineLengthWithin(c: Float64Array, lon: number, lat: number, r: number): number {
@@ -114,6 +117,7 @@ export function analyzeArea(layers: RegionLayers, lon: number, lat: number, radi
   const places = { count: 0, wheelchair: {} as Tally };
   let elevators = 0;
   const nearby: NearbyItem[] = [];
+  const entrances: AreaAnalysis["entrances"] = [];
   const near = (layer: NearbyItem["layer"], index: number, label: string, d: number, c: Float64Array) =>
     nearby.push({ layer, index, label, distanceM: d, lon: c[0], lat: c[1] });
   eachPoint(layers.osm_points, lon, lat, radiusM, (p, i, d) => {
@@ -138,6 +142,12 @@ export function analyzeArea(layers: RegionLayers, lon: number, lat: number, radi
         break;
       case "elevator":
         elevators++;
+        break;
+      case "entrance":
+        if (d <= Math.min(radiusM, ENTRANCE_RADIUS_M)) {
+          const c = layers.osm_points!.coords[i];
+          entrances.push({ index: i, name: (p.name as string) ?? null, type: (p.entrance as string) ?? null, stepFree: (p.step_free as boolean | null) ?? null, steps: (p.step_count as number | null) ?? null, distanceM: d, lon: c[0], lat: c[1] });
+        }
         break;
     }
   });
@@ -218,7 +228,7 @@ export function analyzeArea(layers: RegionLayers, lon: number, lat: number, radi
   ];
 
   nearby.sort((a, b) => a.distanceM - b.distanceM);
-  return { center: [lon, lat], radiusM, crossings, paths, steps, barriers, places, elevators, ps, ramps, sidewalks, documentation, nearby: nearby.slice(0, NEARBY_LIMIT) };
+  return { center: [lon, lat], radiusM, crossings, paths, steps, barriers, places, elevators, ps, ramps, sidewalks, documentation, nearby: nearby.slice(0, NEARBY_LIMIT), entrances: entrances.sort((a, b) => a.distanceM - b.distanceM).slice(0, 8) };
 }
 
 /** Side-by-side comparison rows for two analyses (shares are 0–1 or null when undefined). */

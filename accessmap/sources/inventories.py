@@ -199,7 +199,11 @@ def nyc_ramps(region: Region) -> list[dict[str, Any]]:
     rows = fetch_json(
         "nycdot",
         NYC_RAMPS,
-        params={"$limit": 50000, "$where": f"within_box(the_geom,{n},{w},{s},{e})", "$order": "rampid"},
+        params={
+            "$limit": 50000,
+            "$where": f"within_box(the_geom,{n},{w},{s},{e})",
+            "$order": "rampid",
+        },
     )
     out = []
     for p in rows:
@@ -225,7 +229,10 @@ def nyc_ramps(region: Region) -> list[dict[str, Any]]:
                 "ponding": {"yes": True, "no": False}.get((p.get("ponding") or "").strip().lower()),
                 "style": None,
                 "assessed": (p.get("geocyclora") or "")[:10] or None,
-                "intersection": " & ".join(x.title() for x in (p.get("stname1"), p.get("stname2")) if x) or None,
+                "intersection": " & ".join(
+                    x.title() for x in (p.get("stname1"), p.get("stname2")) if x
+                )
+                or None,
             }
         )
     return out

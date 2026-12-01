@@ -31,6 +31,7 @@ const PRESETS: Preset[] = [
   { id: "sea-college-hospital", region: "seattle-capitol-hill", label: "Seattle Central College → First Hill hospital", a: d("seattle-central-college"), b: d("swedish-first-hill") },
   { id: "dc-metro-convention", region: "washington-dc-downtown", label: "Metro Center → Convention Center", a: d("metro-center"), b: d("convention-center") },
   { id: "dc-library-shaw", region: "washington-dc-downtown", label: "MLK Library → Shaw Library", a: d("mlk-library"), b: { name: "Watha T. Daniel-Shaw Library", lon: -77.02248, lat: 38.91237 } },
+  { id: "nyc-museum-library", region: "nyc-lower-east-side", label: "Tenement Museum → Chatham Square Library", a: d("tenement-museum"), b: d("chatham-square-library") },
   { id: "ams-uva-metro", region: "amsterdam-centrum", label: "University library → Nieuwmarkt metro", a: d("uva-library"), b: d("nieuwmarkt-metro") },
   { id: "ams-metro-rembrandt", region: "amsterdam-centrum", label: "Nieuwmarkt metro → Rembrandthuis", a: d("nieuwmarkt-metro"), b: d("rembrandthuis") },
 ];
@@ -40,6 +41,7 @@ const REGION_NAME: Record<string, string> = {
   "washington-dc-downtown": "Washington, DC · Downtown",
   "amsterdam-centrum": "Amsterdam · Nieuwmarkt",
   "amsterdam-osdorp": "Amsterdam · Osdorp",
+  "nyc-lower-east-side": "New York · Lower East Side",
 };
 const OFFSET: Record<Profile, number> = { shortest: -4.5, gentle: -1.5, step_free: 1.5, documented: 4.5 };
 
@@ -180,7 +182,7 @@ export function JourneyApp() {
                 <option value="">Custom trip</option>
                 {PRESETS.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {REGION_NAME[p.region].split(" · ")[0]}: {p.label}
+                    {(REGION_NAME[p.region] ?? p.region).split(" · ")[0]}: {p.label}
                   </option>
                 ))}
               </select>
@@ -328,16 +330,15 @@ export function JourneyApp() {
                   </li>
                 ))}
                 <li className="pt-1 text-ink-3">
-                  Estimated from an elevation model (about 5–10 m resolution); short segments use their street&apos;s average. US guidance for ramps
-                  allows at most 8.33%.
+                  {g?.file.source.elevation.note ?? "Estimated from an elevation model."} US guidance for ramps allows at most 8.33%.
                 </li>
               </ul>
             )}
           </section>
 
           <p className="border-t border-rule pt-3 text-xs text-ink-3">
-            Paths use OpenStreetMap sidewalks and crossings (© OpenStreetMap contributors) with kerb and step information; elevation from AWS Terrain
-            Tiles. Not a navigation aid. Walking times assume 1.2 m/s.{" "}
+            Paths use OpenStreetMap sidewalks and crossings (© OpenStreetMap contributors) with kerb and step information; elevation from{" "}
+            {g?.file.source.elevation.attribution ?? "public elevation models"}; 3D terrain view from AWS Terrain Tiles. Not a navigation aid. Walking times assume 1.2 m/s.{" "}
             <Link href="/methodology" className="underline">
               Method
             </Link>

@@ -32,9 +32,12 @@ export function JourneysMethod() {
         streets without mapped sidewalks are marked as unknown.
       </p>
       <p className="prose-am">
-        <strong>Slopes.</strong> Elevation is sampled every ~10 m along each edge from AWS Terrain Tiles (zoom 15; USGS 3DEP in the US, EU-DEM in
-        Europe), and each edge stores its rise. Edges shorter than 20 m take their street&apos;s average grade, because a 5–10 m elevation model
-        cannot resolve them. Grades are <em>estimates</em>, shown with that label.
+        <strong>Slopes.</strong> Elevation comes from high-resolution public terrain models: USGS 3DEP (1 m) in the United States and AHN4
+        (0.5 m) in the Netherlands, with AWS Terrain Tiles as a fallback where they have no value. Samples are taken every 5 m along each edge as
+        the median within 3 m, which absorbs the few metres by which mapped sidewalk lines can miss the real sidewalk. Edges shorter than 10 m
+        take their street&apos;s average grade. The high-resolution model is used only where it agrees with Project Sidewalk&apos;s street grades at
+        least as well as the coarser one. A first attempt failed this check because of a georeferencing bug (tiles placed up to ~300 m off), which
+        the validation caught. Grades are <em>estimates</em>, shown with that label.
       </p>
       <div className="overflow-x-auto rounded-lg border border-rule bg-surface" tabIndex={0}>
         <table className="w-full min-w-[640px] text-sm">

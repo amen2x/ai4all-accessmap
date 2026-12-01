@@ -103,6 +103,25 @@ Kerb status was predicted for 5,813 labelled OSM crossings in 6 cities.
 - **Decision:** the pre-registered rule failed (gain 0.043 below the 0.05 required; error above
   5%), so no estimates are published.
 
+## Elevation and entrances (2026-12-01)
+- **Elevation:** high-resolution models now drive grades. Pearson correlation with Project
+  Sidewalk street grades, terrain tiles → new:
+
+  | Region | Source | Pearson |
+  |---|---|---|
+  | Seattle | 3DEP | 0.986 → 0.992 |
+  | DC | 3DEP | 0.949 → 0.952 |
+  | Amsterdam centre | AHN4 | −0.01 → 0.78 |
+  | Amsterdam Osdorp | AHN4 | 0.34 → 0.80 |
+
+  Mean-absolute-grade error fell in every region. This shows consistency between elevation
+  pipelines, not field accuracy. A first attempt regressed because of a pixel-georeferencing
+  bug, which was fixed.
+- **New York graph:** 3,171 nodes and 100 km. In the survey, 17% of sample trips have nothing
+  unknown today, and 24% would after surveying the top 10 places.
+- **Entrances:** few say whether they are step-free (Seattle 17/201, Amsterdam centre 1/78,
+  New York 6/60).
+
 ## Important technical decisions
 - **Small curated regions + live mode** instead of whole cities: sources can be cross-checked
   where they overlap, the static bundle stays small, and OSM-only live mode covers the rest.

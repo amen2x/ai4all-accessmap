@@ -176,6 +176,19 @@ function describe(layer: LayerKey, p: Props): { title: string; rows: Row[] } {
           { label: "Assessed", value: v(p.assessed) },
         ],
       };
+    case "entrances":
+      return {
+        title: (p.name as string) ? `Entrance: ${p.name}` : `Entrance (${label(p.entrance) ?? "unspecified"})`,
+        rows: [
+          { label: "Step-free", value: p.step_free === true ? "yes" : p.step_free === false ? "no" : null, evidence: "documented" },
+          { label: "Steps", value: v(p.step_count), evidence: "documented" },
+          { label: "Wheelchair", value: v(p.wheelchair), evidence: "documented" },
+          { label: "Door", value: label(p.door), evidence: "documented" },
+          { label: "Automatic door", value: label(p.automatic_door), evidence: "documented" },
+          { label: "Door width", value: m(p.door_width_m), evidence: "documented" },
+          { label: "Entrance type", value: label(p.entrance), evidence: "documented" },
+        ],
+      };
     case "disagree": {
       const say = (c: unknown, yes: string, no: string) => (c === "ramp" ? yes : c === "no_ramp" ? no : null);
       return {

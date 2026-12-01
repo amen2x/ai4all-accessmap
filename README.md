@@ -36,6 +36,7 @@ source has recorded anything, AccessMap says "unknown" instead of guessing.
 | **Same destination, different journey** (`/journey`) | Compare the shortest walk, the gentlest climb, a route avoiding steps and raised kerbs, and one using only documented step-free crossings, on real pedestrian graphs. Each journey reports distance, climbing, steepest stretch, stairs, raised kerbs and unknown crossings. "See the hills" colours sidewalks by estimated slope, with hillshade, 3D terrain and an elevation profile. These are comparisons of documented data, not directions. |
 | **The accessibility divide** (`/divide`) | Seattle's 13 neighbourhood districts compared on the city's own sidewalk and curb-ramp inventory (about 46,000 sidewalk segments and 47,000 ramp records). Measures include poor condition, missing ramps, narrow sidewalks and assessment coverage, each with 95% spatial block-bootstrap intervals. The comparison describes records, not residents. |
 | **Survey priorities** (`/coverage`, explorer layer) | About 500 sample trips per region between real places reveal which unknown crossings and streets matter most, and how much a small survey would resolve. |
+| **Destinations and entrances** | Search places by name or category ("library", "hospital"). The destination summary lists the mapped entrances with their step-free status and offers a journey comparison from the nearest station. |
 | **Guided tour** (`/explore?tour=1`) | A user-paced, roughly 90-second walk through real places, with live numbers. |
 | **Area analysis and comparison** | Search a place or drop a circle (150–800 m) to see documented steps, barriers, raised kerbs, missing ramps and reported problems, alongside how complete the documentation is. Compare two spots side by side. State lives in a shareable URL. |
 | **Search** | Coordinates, a local OpenStreetMap gazetteer (neighbourhoods, streets, places, addresses) on a hybrid trigram/BM25 engine with house-number checks, and explicit worldwide lookup via Nominatim. |
@@ -52,6 +53,7 @@ Small areas where independent sources overlap, so they can be checked against ea
 | Amsterdam: Nieuwmarkt-Lastage, Osdorp-Midden | OpenStreetMap · Project Sidewalk · municipal PMR survey |
 | Seattle: Capitol Hill & First Hill | OpenStreetMap · Project Sidewalk · SDOT curb-ramp and sidewalk inventory |
 | Washington, DC: Downtown & Shaw | OpenStreetMap · Project Sidewalk · DC GIS ADA curb-ramp inventory |
+| New York: Lower East Side & Chinatown | OpenStreetMap · NYC DOT pedestrian ramp survey (measured slopes, widths, curb lips) |
 
 Adding a region means adding an entry to `accessmap/regions.py` and running
 `python -m pipeline.build_regions`.
@@ -72,6 +74,16 @@ sources against each other, and never fill gaps with guesses. The new experiment
 (cross-source agreement and cross-city prediction of crowd-audited problems) are summarised on
 `/methodology`, with full tables in
 [`reports/metrics/SOURCE_EXPERIMENTS.md`](reports/metrics/SOURCE_EXPERIMENTS.md).
+
+New experiments, all with geographic holdouts and stated decision rules:
+
+- **X1:** how far independent sources agree on curb ramps.
+- **X2:** whether street features predict crowd-audited problems in an unseen city.
+  Mostly no.
+- **X3:** whether undocumented kerbs can be estimated. A pre-registered rule failed,
+  so no estimates are shown.
+
+Each result shapes the product: unknowns stay unknown, and sources are shown side by side.
 
 ---
 
@@ -112,7 +124,7 @@ npm test && npm run lint && npm run typecheck && npm run build
 ```
 
 The committed artifacts in `web/public/data/` mean the web app runs without the Python
-steps. See [DEVELOPMENT.md](DEVELOPMENT.md) for details, [ARCHITECTURE.md](ARCHITECTURE.md)
+steps. See [DEVELOPMENT.md](DEVELOPMENT.md) for details, [docs/TOOLING.md](docs/TOOLING.md) for optional services (none set up), [ARCHITECTURE.md](ARCHITECTURE.md)
 for design decisions and deployment, and [PROGRESS.md](PROGRESS.md) / [ROADMAP.md](ROADMAP.md)
 for status.
 

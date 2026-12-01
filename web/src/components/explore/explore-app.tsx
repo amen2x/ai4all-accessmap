@@ -10,6 +10,7 @@ import {
   BARRIER_LEGEND,
   SURVEY_LEGEND,
   DISAGREE_LEGEND,
+  ENTRANCE_LEGEND,
   COVERAGE_LEGEND,
   CROSSING_LEGEND,
   KERB_LEGEND,
@@ -43,6 +44,7 @@ import { SearchBox, type PickedLocation } from "./search-box";
 const LEGENDS: Partial<Record<LayerKey, LegendItem[]>> = {
   survey: SURVEY_LEGEND,
   disagree: DISAGREE_LEGEND,
+  entrances: ENTRANCE_LEGEND,
   coverage: COVERAGE_LEGEND,
   crossings: CROSSING_LEGEND,
   kerbs: KERB_LEGEND,

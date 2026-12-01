@@ -5,6 +5,16 @@ All notable changes to AccessMap. Dates are 2026.
 ## [2.1.0-dev] — unreleased (branch `feature/accessmap-v2`) — map-first, multi-source product
 
 ### Added (signature experiences)
+- High-resolution elevation for journeys and slopes: USGS 3DEP 1 m in the US and AHN4 0.5 m in the
+  Netherlands, with an AWS Terrain Tiles fallback. Samples are taken every 5 m as the median
+  within 3 m. The high-resolution model is used only where it validates at least as well as
+  terrain tiles against Project Sidewalk. A georeferencing bug in the first attempt (tiles
+  misplaced by up to ~300 m) was caught by that validation. New York now has a pedestrian
+  graph, and there is a New York journey preset.
+- Entrances: OSM entrance nodes (step count, wheelchair, door, automatic door, width) as an
+  explorer layer. Destination summaries list entrances within 60 m. Step-free information is
+  rare: 17 of 201 entrances in Seattle.
+- `docs/TOOLING.md`: optional services and tools for the owner to decide on (none set up).
 - X3 experiment (`accessmap/kerb_model.py`, `pipeline/run_kerb_experiment.py`): can the kerb status of
   undocumented OSM crossings be estimated? 5,813 labelled crossings in 6 cities, with random, spatial-block
   and leave-one-city-out splits and a city-inventory check. A decision rule was fixed before running.

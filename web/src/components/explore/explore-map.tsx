@@ -61,6 +61,7 @@ const INTERACTIVE: Record<string, LayerKey> = {
   "x-kerbs": "kerbs",
   "x-barriers": "barriers",
   "x-places": "places",
+  "x-entrances": "entrances",
   "x-ps": "ps",
   "x-ramps": "ramps",
   "x-ps-streets": "psStreets",
@@ -70,6 +71,7 @@ const INTERACTIVE: Record<string, LayerKey> = {
 };
 
 const SOURCE_OF: Record<LayerKey, string> = {
+  entrances: "osm_points",
   disagree: "disagreements",
   survey: "survey_targets",
   coverage: "coverage",
@@ -141,6 +143,7 @@ export function layerSpecs(): LayerSpecification[] {
     { id: "x-crossings", type: "circle", source: "osm_points", filter: kindFilter("crossing"), paint: { "circle-radius": radius(5), "circle-color": ["case", ["==", ["get", "kerb_status"], "undocumented"], C.paper, crossingColor], "circle-stroke-color": ["case", ["==", ["get", "kerb_status"], "undocumented"], C.unknown, C.paper], "circle-stroke-width": ["case", ["==", ["get", "kerb_status"], "undocumented"], 1.8, 1.2] } },
     { id: "x-barriers", type: "circle", source: "osm_points", filter: kindFilter("barrier"), paint: { "circle-radius": radius(3.5), "circle-color": ["case", ["==", ["get", "wheelchair"], "no"], C.bad, C.ink], "circle-stroke-color": C.paper, "circle-stroke-width": 1 } },
     { id: "x-places", type: "circle", source: "osm_points", filter: ["all", kindFilter("place"), ["!=", ["get", "name"], null]], paint: { "circle-radius": radius(3.6), "circle-color": ["case", ["any", ["==", ["get", "wheelchair"], null], ["==", ["get", "wheelchair"], "limited"]], C.paper, placeColor], "circle-stroke-color": placeColor, "circle-stroke-width": ["case", ["==", ["get", "wheelchair"], null], 1.2, 1.8] } },
+    { id: "x-entrances", type: "circle", source: "osm_points", filter: kindFilter("entrance"), paint: { "circle-radius": radius(4.2), "circle-color": ["match", ["to-string", ["get", "step_free"]], "true", C.good, "false", C.bad, C.paper], "circle-stroke-color": ["match", ["to-string", ["get", "step_free"]], "true", C.paper, "false", C.paper, C.unknown], "circle-stroke-width": 1.6 } },
     { id: "x-ps", type: "circle", source: "ps_labels", filter: ["!=", ["get", "validation"], "disputed"], paint: { "circle-radius": zoomScaled([1.44, 3.2, 6.4], PS_SIZE), "circle-color": ["case", ["==", ["get", "validation"], "unvalidated"], C.paper, psColor], "circle-stroke-color": ["case", ["==", ["get", "validation"], "unvalidated"], psColor, C.paper], "circle-stroke-width": 1.4 } },
     { id: "x-survey", type: "circle", source: "survey_targets", paint: { "circle-radius": ["interpolate", ["linear"], ["get", "trips_through"], 1, 6, 20, 11, 80, 18], "circle-color": C.violet, "circle-opacity": 0.85, "circle-stroke-color": C.paper, "circle-stroke-width": 2 } },
     { id: "x-disagree", type: "circle", source: "disagreements", paint: { "circle-radius": radius(6), "circle-color": C.paper, "circle-stroke-color": C.ink, "circle-stroke-width": 2.6 } },
@@ -169,6 +172,7 @@ const VISIBILITY: Record<string, LayerKey | "always"> = {
   "x-crossings": "crossings",
   "x-barriers": "barriers",
   "x-places": "places",
+  "x-entrances": "entrances",
   "x-ps": "ps",
   "x-survey": "survey",
   "x-disagree": "disagree",

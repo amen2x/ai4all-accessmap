@@ -24,7 +24,7 @@ export const C = {
   violet: "#6b5b95",
 } as const;
 
-export type LayerKey = "disagree" | "survey" | "coverage" | "paths" | "crossings" | "kerbs" | "barriers" | "places" | "ps" | "psStreets" | "ramps" | "sidewalks" | "pmr";
+export type LayerKey = "entrances" | "disagree" | "survey" | "coverage" | "paths" | "crossings" | "kerbs" | "barriers" | "places" | "ps" | "psStreets" | "ramps" | "sidewalks" | "pmr";
 
 export interface LegendItem {
   label: string;
@@ -49,6 +49,7 @@ export const LAYERS: LayerDef[] = [
   { key: "crossings", file: "osm_points", label: "Crossings (kerb evidence)", group: "OpenStreetMap", description: "Each crossing combines kerb tags on the crossing, its end nodes, or kerbs within 12 m.", defaultOn: true },
   { key: "kerbs", file: "osm_points", label: "Kerbs", group: "OpenStreetMap", description: "Individually mapped kerbs.", defaultOn: false },
   { key: "barriers", file: "osm_points", label: "Barriers & steps", group: "OpenStreetMap", description: "Bollards, gates, turnstiles and other point barriers; steps are shown on the path layer.", defaultOn: false },
+  { key: "entrances", file: "osm_points", label: "Entrances", group: "OpenStreetMap", description: "Building entrances, with step counts, door type and wheelchair tags where mapped.", defaultOn: false },
   { key: "places", file: "osm_points", label: "Places (wheelchair tag)", group: "OpenStreetMap", description: "Shops, venues and services with their wheelchair=* tag.", defaultOn: false },
   { key: "ps", file: "ps_labels", label: "Project Sidewalk labels", group: "Crowd audits", description: "Curb ramps and problems labelled by volunteers in street-level imagery. Disputed labels are hidden.", defaultOn: false },
   { key: "psStreets", file: "ps_streets", label: "Audited streets", group: "Crowd audits", description: "Streets that Project Sidewalk volunteers have audited at least once.", defaultOn: false },
@@ -205,6 +206,12 @@ export const PMR_LEGEND: LegendItem[] = [
 ];
 
 // ------------------------------------------------------------------ coverage
+
+export const ENTRANCE_LEGEND: LegendItem[] = [
+  { label: "Step-free entrance documented", color: C.good, shape: "dot" },
+  { label: "Steps or wheelchair=no documented", color: C.bad, shape: "dot" },
+  { label: "Entrance mapped, access unknown", color: C.unknown, shape: "ring" },
+];
 
 export const DISAGREE_LEGEND: LegendItem[] = [{ label: "Sources contradict each other here", color: C.ink, shape: "ring" }];
 

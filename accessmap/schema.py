@@ -26,7 +26,18 @@ EVIDENCE = {
 }
 
 PATH_KINDS = ["sidewalk", "crossing", "footway", "steps", "path"]
-POINT_KINDS = ["crossing", "kerb", "barrier", "elevator", "place"]
+POINT_KINDS = ["crossing", "kerb", "barrier", "elevator", "place", "entrance"]
+ENTRANCE_TYPES = [
+    "main",
+    "yes",
+    "service",
+    "shop",
+    "home",
+    "staircase",
+    "emergency",
+    "exit",
+    "other",
+]
 
 SURFACE_CLASSES = ["smooth", "paving_stones", "sett_cobble", "unpaved", "other"]
 _SURFACE_CLASS = {

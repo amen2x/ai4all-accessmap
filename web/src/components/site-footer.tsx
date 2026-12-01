@@ -26,7 +26,8 @@ export function SiteFooter() {
               contributors (ODbL)
             </li>
             <li>Project Sidewalk, University of Washington (CC0)</li>
-            <li>City of Seattle SDOT · DC GIS (CC BY 4.0)</li>
+            <li>City of Seattle SDOT · DC GIS (CC BY 4.0) · NYC DOT (NYC Open Data)</li>
+            <li>Elevation: USGS 3DEP · AHN (PDOK) · AWS Terrain Tiles</li>
             <li>
               Amsterdam PMR network: Amsterdam Intelligence,{" "}
               <a className="underline underline-offset-2" href="https://creativecommons.org/licenses/by-nc-sa/4.0/">

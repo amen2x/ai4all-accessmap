@@ -170,3 +170,63 @@ def test_built_graphs_match_contract():
         assert all(len(v) == n_edges for v in gj["edges"].values()) and len(gj["lines"]) == n_edges
         assert max(gj["edges"]["a"] + gj["edges"]["b"]) < n_nodes
         assert gj["source"]["elevation"]["attribution"]
+
+
+# ---------------------------------------------------------------- high-resolution elevation
+
+
+class _Flat:
+    def __init__(self, z):
+        self.z = z
+
+    def sample(self, lon, lat):
+        return self.z
+
+
+def test_grid_dem_falls_back_on_nodata_and_counts_it():
+    from accessmap.elevation import GridDEM
+
+    grid = np.full((10, 10), np.nan)
+    grid[:, :5] = 7.0  # left half valid, right half nodata (e.g. a building)
+    g = GridDEM(
+        grid, 0.0, 10.0, 1.0, 1.0, lambda lon, lat: (lon, lat), fallback=_Flat(99.0), window_px=1
+    )
+    assert g.sample(1.5, 5.0) == 7.0
+    assert g.sample(8.5, 5.0) == 99.0  # deep inside nodata: coarse fallback
+    assert g.sample(50.0, 5.0) == 99.0  # outside the grid: coarse fallback
+    assert g.counts == {"samples": 3, "primary": 1, "window": 0, "fallback": 2, "missing": 0}
+
+
+def test_sampling_context_restores_graph_defaults():
+    from pipeline.build_graphs import sampling
+
+    orig_fn, orig_short = G.sample_along, G.SHORT_EDGE_M
+    with sampling(5.0, 10.0):
+        pts = G.sample_along([(0.0, 0.0), (0.0, 0.0002)])  # ~22 m line
+        assert len(pts) == 6 and G.SHORT_EDGE_M == 10.0
+    assert G.sample_along is orig_fn
+    assert orig_short == G.SHORT_EDGE_M
+
+
+def test_compare_grades_counts_slope_class_changes():
+    from pipeline.build_graphs import compare_grades
+
+    def gj(rises):
+        return {"edges": {"a": [0, 1], "b": [1, 2], "length_dm": [1000, 1000], "rise_dm": rises}}
+
+    out = compare_grades(gj([90, 10]), gj([40, 10]))  # 9% vs 4% on edge 0; 1% vs 1% on edge 1
+    assert out["edges"] == 2 and out["slope_class_changed"] == 1
+    assert out["slope_class_transitions"] == {"<5% -> <5%": 1, "<5% -> >8%": 1}
+
+
+def test_buffer_median_ignores_a_single_outlier_pixel():
+    from accessmap.elevation import GridDEM
+
+    grid = np.full((11, 11), 10.0)
+    grid[5, 5] = 13.0  # e.g. the top of a kerb or wall right under the OSM line
+    point = GridDEM(grid, 0.0, 11.0, 1.0, 1.0, lambda lon, lat: (lon, lat))
+    robust = GridDEM(
+        grid, 0.0, 11.0, 1.0, 1.0, lambda lon, lat: (lon, lat), buffer_m=2.0, res_m=1.0
+    )
+    assert point.sample(5.5, 5.5) == 13.0
+    assert robust.sample(5.5, 5.5) == 10.0

@@ -20,7 +20,7 @@ export interface GraphFile {
   format: "accessmap-graph/1";
   region: string;
   coord_scale: number;
-  source: { osm: Record<string, unknown>; elevation: { name: string; url: string; licence: string; attribution: string; zoom: number; note: string } };
+  source: { osm: Record<string, unknown>; elevation: { name: string; url: string; licence: string; attribution: string; zoom?: number; note: string; resolution_m?: number; sample_step_m?: number; short_edge_m?: number; buffer_m?: number; fallback?: string; fallback_share?: number } };
   vocab: { kind: string[]; surface_class: string[]; edge_kerb: string[]; node_kerb: string[] };
   nodes: { lon: number[]; lat: number[]; elev_dm: Array<number | null>; kerb: number[]; barrier: number[] };
   edges: {

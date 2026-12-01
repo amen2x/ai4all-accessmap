@@ -116,6 +116,36 @@ export function AreaReport({ a, title, onFocus }: { a: AreaAnalysis; title: stri
 
       {onFocus && (
         <div>
+          <h4 className="mb-1 text-sm font-bold">Entrances within 60 m</h4>
+          {a.entrances.length ? (
+            <ul className="divide-y divide-rule rounded-md border border-rule bg-surface">
+              {a.entrances.map((e) => (
+                <li key={e.index}>
+                  <button
+                    type="button"
+                    onClick={() => onFocus({ layer: "entrances", index: e.index, label: "", distanceM: e.distanceM, lon: e.lon, lat: e.lat })}
+                    className="flex w-full items-baseline gap-2 px-3 py-1.5 text-left text-sm hover:bg-sunken"
+                  >
+                    <span className={e.stepFree === true ? "text-meets" : e.stepFree === false ? "text-fails" : "text-ink-3"} aria-hidden="true">
+                      {e.stepFree === null ? "○" : "●"}
+                    </span>
+                    <span className="flex-1">
+                      {e.name ?? `${e.type === "main" ? "Main entrance" : "Entrance"}`}:{" "}
+                      {e.stepFree === true ? "step-free documented" : e.stepFree === false ? (e.steps ? `${e.steps} step${e.steps === 1 ? "" : "s"}` : "not step-free") : "access not recorded"}
+                    </span>
+                    <span className="font-mono text-xs text-ink-3">{Math.round(e.distanceM)} m</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-ink-3">No entrances are mapped here. Whether the door is step-free is unknown.</p>
+          )}
+        </div>
+      )}
+
+      {onFocus && (
+        <div>
           <h4 className="mb-1 text-sm font-bold">Nearest documented barriers</h4>
           {a.nearby.length ? (
             <ul className="divide-y divide-rule rounded-md border border-rule bg-surface">
