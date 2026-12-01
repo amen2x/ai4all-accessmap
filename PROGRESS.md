@@ -94,6 +94,15 @@ records of one source, or stretch beyond the radius, are excluded as ambiguous.
 - **Radius sensitivity, 5–20 m:** the disagreement rate is 8.6–8.9% (Seattle) and 3.6–3.8% (DC),
   and the Jaccard overlap of disagreeing records with the 10 m run is at least 0.89.
 
+## X3: estimating undocumented kerbs (2026-12-01)
+Kerb status was predicted for 5,813 labelled OSM crossings in 6 cities.
+- **Logistic AUC:** 0.92 on random splits, 0.87 on spatial blocks, 0.79 on unseen cities.
+- **Nearest-documented baseline (kNN) AUC:** 0.86, 0.75 and 0.75 on the same splits.
+- **City check:** at undocumented crossings that have a city ramp record, confident step-free
+  predictions were wrong 7.9% of the time, against an 8.2% base rate.
+- **Decision:** the pre-registered rule failed (gain 0.043 below the 0.05 required; error above
+  5%), so no estimates are published.
+
 ## Important technical decisions
 - **Small curated regions + live mode** instead of whole cities: sources can be cross-checked
   where they overlap, the static bundle stays small, and OSM-only live mode covers the rest.

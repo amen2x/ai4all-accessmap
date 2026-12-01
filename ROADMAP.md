@@ -44,6 +44,7 @@ multi-source accessibility-infrastructure product. ✅ done · 🔄 in progress 
 - ⏳ More regions with authoritative data (NYC ramp survey; Chicago, Pittsburgh)
 - ⏳ Derived slope from elevation models (AHN, 3DEP), validated against PS grade and SDOT cross-slope
 - ✅ Source-disagreement layer: corners where city records, OSM and Project Sidewalk contradict each other (mutual-NN matching, ambiguous corners excluded; Seattle 203/2,311, DC 89/2,368)
+- ✅ X3: estimating undocumented kerbs. A pre-registered rule failed, so no estimates are published.
 - ⏳ X2 follow-up with sidewalk-level features and effort-aware labels
 - ⏳ Data freshness indicators (OSM edit dates, imagery dates) in details and coverage
 - ⏳ Web Worker for gazetteer indexing if low-end devices show jank

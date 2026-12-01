@@ -123,6 +123,7 @@ test("methodology renders sources, experiments and the research archive", async 
   await expect(page.getByRole("heading", { level: 1 })).toContainText("How AccessMap knows");
   await expect(page.getByRole("heading", { name: /X1 · How far do independent sources agree/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: /X2 · Can open street data predict/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /X3 · Could AccessMap estimate kerbs/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Amsterdam PMR explorer/ })).toBeVisible();
   await expectNoSeriousA11yViolations(page);
   expect(errors).toEqual([]);

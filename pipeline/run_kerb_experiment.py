@@ -313,7 +313,9 @@ def inventory_check(df: pd.DataFrame, lab: np.ndarray) -> dict[str, Any]:
 # ----------------------------------------------------------------------------- report
 
 
-def decide(loco_overall: dict[str, Any], check: dict[str, Any]) -> dict[str, Any]:
+def decide(
+    loco_overall: dict[str, Any], check: dict[str, Any], by_city: dict[str, Any] | None = None
+) -> dict[str, Any]:
     best = max(MODELS, key=lambda m: loco_overall[m]["auc"] or 0)
     gain = (loco_overall[best]["auc"] or 0) - (loco_overall["knn"]["auc"] or 0)
     err = check.get("models", {}).get(best, {}).get("confident_step_free_error")
@@ -330,6 +332,20 @@ def decide(loco_overall: dict[str, Any], check: dict[str, Any]) -> dict[str, Any
         "passes_auc": passes_auc,
         "passes_error": passes_err,
         "publish_estimates": bool(passes_auc and passes_err),
+        # Pooled LOCO AUC mixes cities with different prevalence (a constant predictor scores far
+        # below 0.5); the unweighted mean of per-city AUCs is reported as a second view.
+        "mean_per_city_auc": {
+            m: round(
+                float(
+                    np.mean(
+                        [d[m]["auc"] for d in (by_city or {}).values() if d[m]["auc"] is not None]
+                    )
+                ),
+                4,
+            )
+            for m in ("knn", "logistic", "hgb")
+            if by_city
+        },
     }
 
 
@@ -398,6 +414,9 @@ def markdown(res: dict[str, Any]) -> str:
         f"{d['confident_step_free_error_city_check']} (needs ≤ {RULE['max_confident_step_free_error']}: {'pass' if d['passes_error'] else 'fail'}; "
         f"base rate of 'no ramp' among these crossings {d['city_check_base_rate']}).",
         "",
+        f"Mean per-city LOCO AUC (unweighted, a second view because pooling cities with different prevalence distorts AUC): {d.get('mean_per_city_auc')}. "
+        "The rule was fixed on the pooled value; the error criterion fails either way.",
+        "",
         f"**Publish estimated kerb status: {'yes' if d['publish_estimates'] else 'no'}.**",
         "",
     ]
@@ -405,7 +424,48 @@ def markdown(res: dict[str, Any]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def report_only() -> int:
+    """Re-derive the decision, Markdown and findings entry from the saved JSON (no refitting)."""
+    res = json.loads((paths.METRICS / "kerb_experiment.json").read_text(encoding="utf-8"))
+    res["decision"] = decide(
+        res["splits"]["leave_one_city_out"], res["inventory_check"], res["loco_by_city"]
+    )
+    write_outputs(res)
+    print(json.dumps(res["decision"], indent=2))
+    return 0
+
+
+def write_outputs(res: dict[str, Any]) -> None:
+    paths.METRICS.mkdir(parents=True, exist_ok=True)
+    (paths.METRICS / "kerb_experiment.json").write_text(
+        json.dumps(res, indent=2), encoding="utf-8", newline="\n"
+    )
+    (paths.METRICS / "KERB_EXPERIMENT.md").write_text(markdown(res), encoding="utf-8", newline="\n")
+    fpath = paths.WEB_DATA / "findings.json"
+    findings = json.loads(fpath.read_text(encoding="utf-8"))
+    findings["x3"] = {
+        "question": res["question"],
+        "data": res["data"],
+        "splits": res["splits"],
+        "loco_by_city": {
+            c: {
+                m: {"n": v["n"], "positives": v["positives"], "auc": v["auc"]} for m, v in d.items()
+            }
+            for c, d in res["loco_by_city"].items()
+        },
+        "inventory_check": res["inventory_check"],
+        "decision": res["decision"],
+    }
+    fpath.write_text(
+        json.dumps(findings, ensure_ascii=False, separators=(",", ":")),
+        encoding="utf-8",
+        newline="\n",
+    )
+
+
 def main() -> int:
+    if "--report-only" in sys.argv:
+        return report_only()
     t0 = time.time()
     df = load()
     lab = np.where(df["label"].notna())[0]
@@ -418,7 +478,7 @@ def main() -> int:
     print("  loco done", flush=True)
     check = inventory_check(df, lab)
     print("  inventory check done", flush=True)
-    decision = decide(splits["leave_one_city_out"], check)
+    decision = decide(splits["leave_one_city_out"], check, by_city)
     areas = [
         {
             "area": a,
@@ -450,36 +510,13 @@ def main() -> int:
         "notes": [
             "Spatial lag (nearest documented crossings) is computed only from training labels: leave-one-out inside random-CV training folds, other spatial-block folds for spatial and leave-one-city-out evaluation.",
             "Probabilities from class-balanced models are shifted by one intercept to the training prevalence; under leave-one-city-out the held-out city's prevalence can differ strongly.",
+            "Pooled leave-one-city-out AUC mixes cities with very different raised prevalence (a constant predictor scores 0.25); per-city AUCs and their mean are reported alongside.",
             "The city-inventory label marks a crossing as 'no ramp' if any city record within 15 m says so; city records and OSM kerbs describe slightly different things (corner ramps vs kerbs at the crossing).",
             "Confident step-free error is meaningful only against its base rate: always predicting step-free has an error equal to the 'no ramp' rate.",
             f"Runtime {time.time() - t0:.0f} s.",
         ],
     }
-    paths.METRICS.mkdir(parents=True, exist_ok=True)
-    (paths.METRICS / "kerb_experiment.json").write_text(
-        json.dumps(res, indent=2), encoding="utf-8", newline="\n"
-    )
-    (paths.METRICS / "KERB_EXPERIMENT.md").write_text(markdown(res), encoding="utf-8", newline="\n")
-    fpath = paths.WEB_DATA / "findings.json"
-    findings = json.loads(fpath.read_text(encoding="utf-8"))
-    findings["x3"] = {
-        "question": res["question"],
-        "data": res["data"],
-        "splits": {s: {m: v for m, v in d.items()} for s, d in splits.items()},
-        "loco_by_city": {
-            c: {
-                m: {"n": v["n"], "positives": v["positives"], "auc": v["auc"]} for m, v in d.items()
-            }
-            for c, d in by_city.items()
-        },
-        "inventory_check": check,
-        "decision": decision,
-    }
-    fpath.write_text(
-        json.dumps(findings, ensure_ascii=False, separators=(",", ":")),
-        encoding="utf-8",
-        newline="\n",
-    )
+    write_outputs(res)
     print(json.dumps(decision, indent=2))
     return 0
 

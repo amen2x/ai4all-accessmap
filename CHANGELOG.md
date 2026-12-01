@@ -5,6 +5,13 @@ All notable changes to AccessMap. Dates are 2026.
 ## [2.1.0-dev] — unreleased (branch `feature/accessmap-v2`) — map-first, multi-source product
 
 ### Added (signature experiences)
+- X3 experiment (`accessmap/kerb_model.py`, `pipeline/run_kerb_experiment.py`): can the kerb status of
+  undocumented OSM crossings be estimated? 5,813 labelled crossings in 6 cities, with random, spatial-block
+  and leave-one-city-out splits and a city-inventory check. A decision rule was fixed before running.
+  It failed (AUC gain over the nearest-documented baseline 0.043 against 0.05 required; confident
+  step-free error 7.9% against 5%), so no estimates are published. Shown on `/methodology`.
+- New York region (NYC DOT measured ramp survey), interactive elevation profiles linked to the map,
+  and robust corner matching for the disagreement layer.
 - Home page "Same trip. Different needs." demo. Visitors pick how they get around (just walk,
   can't use steps, hills wear me out, only trust what's documented). The route on real Seattle
   sidewalks redraws itself with live distance, climbing, stairs and an elevation profile. It

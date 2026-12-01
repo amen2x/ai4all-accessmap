@@ -3,6 +3,7 @@ import findings from "../../../public/data/findings.json";
 import index from "../../../public/data/regions/index.json";
 
 import { X2Section } from "./x2";
+import { X3Section } from "./x3";
 
 type Sens = { radius_m: number; ok: number; duplicate_source: number; stretched: number; disagreements: number; disagreement_rate: number | null; jaccard_vs_reference: number | null };
 
@@ -315,6 +316,7 @@ export function Findings() {
         <MatchingRobustness />
       </div>
       <X2Section />
+      <X3Section />
       <ul className="list-disc space-y-1 pl-6 text-sm text-ink-3">
         {findings.notes.map((n) => (
           <li key={n}>{n}</li>
