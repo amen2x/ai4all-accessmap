@@ -122,6 +122,17 @@ Kerb status was predicted for 5,813 labelled OSM crossings in 6 cities.
 - **Entrances:** few say whether they are step-free (Seattle 17/201, Amsterdam centre 1/78,
   New York 6/60).
 
+## Performance (2026-11-30, production build, Pixel 7 emulation, 4× CPU throttle, Playwright)
+
+| Page | FCP | LCP | CLS | JS |
+|---|---|---|---|---|
+| `/` (hero map lazy-loaded) | ~0.8 s (was 2.7 s) | 0.8–2.2 s | 0 | 504 kB, mostly after first paint |
+| `/journey` | 0.7 s | 4.9 s (map canvas) | 0 | 446 kB |
+| `/explore` | 0.9 s | 4.3 s | 0 | 490 kB |
+| `/divide` | 1.2 s | 1.2 s | 0 | 145 kB |
+
+Lighthouse could not be run here: the auto-mode classifier denied running it via npx.
+
 ## Important technical decisions
 - **Small curated regions + live mode** instead of whole cities: sources can be cross-checked
   where they overlap, the static bundle stays small, and OSM-only live mode covers the rest.
