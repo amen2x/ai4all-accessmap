@@ -12,8 +12,10 @@ unknown. Core surfaces:
 - `/journey`: "Same destination, different journey": four profile-based paths on a real
   pedestrian graph (shortest, gentle slopes, avoid steps, only documented step-free), slope
   colouring, 3D terrain and elevation profiles.
-- Home page: "typical map vs what is documented" reveal, real destinations ("last 300 m"),
-  and a guided tour (`/explore?tour=1`).
+- Home page: "typical map vs what is documented" reveal, the "Same trip. Different needs." journey
+  demo, real destinations ("last 300 m"), and a 7-step guided tour (`/explore?tour=1`).
+- Regions: Amsterdam ×2, Seattle, Washington DC, New York (NYC DOT measured ramps). Entrances
+  (OSM `entrance=*`) come from a separate Overpass query so the main query cache is stable.
 - `/divide`: "the accessibility divide": Seattle's 13 districts compared on the city's own
   sidewalk/ramp inventory with block-bootstrap CIs (records, not residents).
 - `/coverage`: how complete each region's documentation is (H3 hex grid) and survey priorities.
@@ -50,6 +52,8 @@ do not let it dominate the product.
 - **Preserve v1:** do not modify `notebooks/`, `reports/*.md|pdf|pptx|jpg` (v1 files),
   `data/models`, `data/processed`, `app.py`, `requirements.txt`.
 - Never commit raw data (`data/raw/`, incl. the HTTP cache), secrets, `.env*`, or large binaries.
+- While background agents edit files, stage files explicitly (never `git add -A`).
+- Models only go on the map if a decision rule fixed *before* running passes (see X3).
 
 ## Commands
 See DEVELOPMENT.md. Short version:

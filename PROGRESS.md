@@ -148,14 +148,16 @@ Kerb status was predicted for 5,813 labelled OSM crossings in 6 cities.
 - The repository has no source-code licence file; that decision belongs to the team and the owner.
 
 ## Next steps (highest value first)
-0. Lighthouse audit: blocked in this environment (the auto-mode classifier denied running Lighthouse via npx). Web vitals were measured with Playwright instead (see Performance).
-1. **More regions with authoritative inventories** (e.g. NYC pedestrian-ramp survey with
-   measured slopes; Chicago/Pittsburgh with Project Sidewalk), keeping regions small.
-2. **Slope:** derive sidewalk grade from AHN (NL, CC0) and USGS 3DEP (US, PD) as a *derived*
-   attribute; validate against Project Sidewalk `mean_grade` and SDOT cross-slope.
-3. **X2 follow-up:** sidewalk-level features (OSM surface/width/kerb tags, slope, imagery
-   dates) and effort-aware labels; publish estimates only if they beat baselines out of city
-   and calibrate.
-4. **Source-disagreement layer** in the explorer: highlight corners where sources conflict
-   (from X1 matches), as a to-verify list for mappers and cities.
-5. With owner approval: Vercel preview deployment; then Lighthouse and low-end device profiling.
+1. **Owner decisions** (see docs/TOOLING.md):
+   - Vercel preview deployment.
+   - A Mapillary token for street-level photos beside features.
+   - A read-only GitHub token so CI logs can be read.
+   - Allowing Lighthouse runs.
+2. **Graph connectivity:** crossing connectors where OSM maps crossings only as road nodes
+   (in progress). Then re-validate journeys and survey priorities.
+3. **Scheduled data refresh:** a GitHub Actions workflow that rebuilds sources weekly and opens
+   a PR. Needs the owner's OK for automation that opens PRs.
+4. **City-scale coverage:** PMTiles built with tippecanoe (needs WSL or Docker), once more
+   regions or citywide layers are wanted.
+5. **X2 follow-up:** sidewalk-level features and effort-aware labels. Also a baseline check of
+   whether disagreements track data age, comparing against corners where sources agree.
