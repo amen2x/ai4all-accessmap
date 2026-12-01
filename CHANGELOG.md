@@ -5,6 +5,8 @@ All notable changes to AccessMap. Dates are 2026.
 ## [2.1.0-dev] — unreleased (branch `feature/accessmap-v2`) — map-first, multi-source product
 
 ### Added (signature experiences)
+- Performance: the home hero map loads lazily after first paint. Under 4× CPU throttling, mobile
+  FCP drops from 2.7 s to 0.8 s with no layout shift. README gallery of the new experiences.
 - `/divide`, the accessibility divide (`accessmap/divide.py`, `pipeline/build_divide.py`).
   Compares Seattle's 13 neighbourhood districts on poor sidewalk, missing ramps, poor ramps,
   narrow sidewalk and assessment coverage, with 500 m block-bootstrap intervals, a district

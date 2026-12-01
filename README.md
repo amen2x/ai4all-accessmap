@@ -13,7 +13,18 @@ source has recorded anything, AccessMap says "unknown" instead of guessing.
 > product. The original README, notebooks, reports, poster and Streamlit app are preserved:
 > see [`docs/v1-README.md`](docs/v1-README.md) and the [original live app](https://accessmap-13a.streamlit.app).
 
-![AccessMap explorer in Seattle's Capitol Hill: crossings coloured by kerb evidence with an area summary of crossings, steps and barriers within 300 m](web/public/images/explore-seattle.jpg)
+![AccessMap home page: "A map shows you the street. It doesn't show you the step." next to a draggable comparison of a typical map and what is documented about each crossing in Seattle's Capitol Hill](docs/images/v2-home.webp)
+
+<table>
+<tr>
+<td width="50%"><img src="docs/images/v2-journey.webp" alt="Journey comparison in Seattle: the shortest walk uses a stair segment and climbs 29 m; the gentle-slopes and step-free journeys go around, about 145 m longer with half the climbing. Sidewalks are coloured by estimated slope."><br><sub>Same destination, different journey</sub></td>
+<td width="50%"><img src="docs/images/v2-hills3d.webp" alt="3D terrain view of Capitol Hill with sidewalks coloured by slope and the step-free journey draped over the hill"><br><sub>See the hills: slope-coloured sidewalks on 3D terrain</sub></td>
+</tr>
+<tr>
+<td><img src="docs/images/v2-explore-tour.webp" alt="Guided tour step: within 300 m of Seattle Central College, 154 crossings, of which 110 are documented step-free, 10 have a raised kerb and 34 are unknown"><br><sub>Guided tour: the last 300 metres to a college</sub></td>
+<td><img src="docs/images/v2-divide.webp" alt="Seattle's 13 neighbourhood districts compared on poor-condition sidewalk, with a district map and ranked 95% intervals against the citywide rate"><br><sub>The accessibility divide, with honest error bars</sub></td>
+</tr>
+</table>
 
 ---
 

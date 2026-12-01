@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { RevealMap } from "@/components/home/reveal-map";
+import { RevealMapLazy as RevealMap } from "@/components/home/reveal-map-lazy";
 import { DESTINATIONS, destinationHref } from "@/lib/destinations";
 
 import index from "../../public/data/regions/index.json";

@@ -109,7 +109,7 @@ corners, across 13 districts.
 - The repository has no source-code licence file; that decision belongs to the team and the owner.
 
 ## Next steps (highest value first)
-0. Polish: README screenshots of the new experiences; Lighthouse/performance pass on a production build.
+0. Lighthouse audit: blocked in this environment (the auto-mode classifier denied running Lighthouse via npx). Web vitals were measured with Playwright instead (see Performance).
 1. **More regions with authoritative inventories** (e.g. NYC pedestrian-ramp survey with
    measured slopes; Chicago/Pittsburgh with Project Sidewalk), keeping regions small.
 2. **Slope:** derive sidewalk grade from AHN (NL, CC0) and USGS 3DEP (US, PD) as a *derived*
