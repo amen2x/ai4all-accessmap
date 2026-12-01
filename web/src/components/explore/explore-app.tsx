@@ -298,6 +298,48 @@ function ExploreReady({ index }: { index: RegionsIndex }) {
             </div>
           )}
 
+          {/* The answer first: feature details and the area summary come before setup controls. */}
+          {ui.sel && (
+            <FeatureDetail
+              layer={ui.sel.layer}
+              index={ui.sel.index}
+              data={selData}
+              pmrSegment={ui.sel.layer === "pmr" && pmr ? (pmr.segments[ui.sel.index] ?? null) : null}
+              onClose={() => update({ sel: null })}
+            />
+          )}
+
+          {status === "loading" && ui.at && <Skeleton className="h-48" />}
+          {dest && analysisA && !analysisB && (() => {
+            const stop = nearestTransit(layers.osm_points, dest.lon, dest.lat);
+            const other = DESTINATIONS.find((x) => x.regionId === dest.regionId && x.id !== dest.id);
+            const from = stop ?? (other ? { name: other.name, lon: other.lon, lat: other.lat, distanceM: null } : null);
+            if (!from) return null;
+            const q = new URLSearchParams({ region: dest.regionId, a: `${from.lon},${from.lat}`, b: `${dest.lon},${dest.lat}`, an: from.name, bn: dest.name });
+            return (
+              <Link href={`/journey?${q.toString()}`} className="flex items-center justify-between rounded-lg border border-ink bg-surface px-4 py-3 font-bold hover:bg-sunken">
+                <span>
+                  Compare journeys to {dest.name}
+                  <span className="block text-xs font-normal text-ink-3">
+                    from {stop ? `the nearest transit stop, ${from.name}${stop.distanceM ? ` (${Math.round(stop.distanceM)} m away)` : ""}` : from.name}: shortest, gentlest, step-free
+                  </span>
+                </span>
+                <span aria-hidden="true">→</span>
+              </Link>
+            );
+          })()}
+          {analysisA && !analysisB && (
+            <AreaReport
+              a={analysisA}
+              title={dest ? `The last ${ui.radius} m to ${dest.name}` : "Area summary"}
+              onFocus={(it) => {
+                update({ sel: { layer: it.layer, index: it.index } });
+                setFlyTo({ center: [it.lon, it.lat], zoom: 18.5, key: Date.now() });
+              }}
+            />
+          )}
+          {analysisA && analysisB && <Comparison a={analysisA} b={analysisB} />}
+
           {liveCenter && !region && <LiveSection center={liveCenter} status={live.status} message={live.message} counts={layers} />}
 
           {!liveCenter && <RegionSection index={index} region={region} onSelect={selectRegion} status={status} />}
@@ -349,46 +391,6 @@ function ExploreReady({ index }: { index: RegionsIndex }) {
             </section>
           )}
 
-          {ui.sel && (
-            <FeatureDetail
-              layer={ui.sel.layer}
-              index={ui.sel.index}
-              data={selData}
-              pmrSegment={ui.sel.layer === "pmr" && pmr ? (pmr.segments[ui.sel.index] ?? null) : null}
-              onClose={() => update({ sel: null })}
-            />
-          )}
-
-          {status === "loading" && ui.at && <Skeleton className="h-48" />}
-          {dest && analysisA && !analysisB && (() => {
-            const stop = nearestTransit(layers.osm_points, dest.lon, dest.lat);
-            const other = DESTINATIONS.find((x) => x.regionId === dest.regionId && x.id !== dest.id);
-            const from = stop ?? (other ? { name: other.name, lon: other.lon, lat: other.lat, distanceM: null } : null);
-            if (!from) return null;
-            const q = new URLSearchParams({ region: dest.regionId, a: `${from.lon},${from.lat}`, b: `${dest.lon},${dest.lat}`, an: from.name, bn: dest.name });
-            return (
-              <Link href={`/journey?${q.toString()}`} className="flex items-center justify-between rounded-lg border border-ink bg-surface px-4 py-3 font-bold hover:bg-sunken">
-                <span>
-                  Compare journeys to {dest.name}
-                  <span className="block text-xs font-normal text-ink-3">
-                    from {stop ? `the nearest transit stop, ${from.name}${stop.distanceM ? ` (${Math.round(stop.distanceM)} m away)` : ""}` : from.name}: shortest, gentlest, step-free
-                  </span>
-                </span>
-                <span aria-hidden="true">→</span>
-              </Link>
-            );
-          })()}
-          {analysisA && !analysisB && (
-            <AreaReport
-              a={analysisA}
-              title={dest ? `The last ${ui.radius} m to ${dest.name}` : "Area summary"}
-              onFocus={(it) => {
-                update({ sel: { layer: it.layer, index: it.index } });
-                setFlyTo({ center: [it.lon, it.lat], zoom: 18.5, key: Date.now() });
-              }}
-            />
-          )}
-          {analysisA && analysisB && <Comparison a={analysisA} b={analysisB} />}
 
           <LayerSection ui={ui} enabled={enabled} available={available} toggle={toggleLayer} setPathColor={(m) => update({ pathColor: m })} />
 
