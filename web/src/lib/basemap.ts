@@ -40,11 +40,11 @@ export function quietBasemap(map: MlMap): void {
 
 let stylePromise: Promise<StyleSpecification | null> | null = null;
 
-/** Fetch the basemap style once per page; null if it is unreachable within 6 s. */
+/** Fetch the basemap style once per page; null if it is unreachable within 10 s. */
 function loadBasemapStyle(): Promise<StyleSpecification | null> {
   if (!stylePromise) {
     const ctrl = new AbortController();
-    const timer = window.setTimeout(() => ctrl.abort(), 6000);
+    const timer = window.setTimeout(() => ctrl.abort(), 10000);
     stylePromise = fetch(BASEMAP_URL, { signal: ctrl.signal })
       .then((r) => (r.ok ? (r.json() as Promise<StyleSpecification>) : null))
       .catch(() => null)

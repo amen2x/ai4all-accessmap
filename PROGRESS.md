@@ -14,7 +14,7 @@ remain available as a research archive.
 |---|---|
 | Data platform | `pipeline.build_regions` fetches OSM (Overpass), Project Sidewalk, SDOT and DC GIS for 4 curated regions (Amsterdam ×2, Seattle, Washington DC), normalises them into one schema with evidence types, and writes one layer file per source per region plus H3 coverage and a gazetteer. Runs in ~40 s from cache. |
 | Experiments | `pipeline.run_source_experiments`: X1 cross-source agreement (all regions), X2 cross-city prediction (9,469 audited edges, 10 cities). Results in `reports/metrics/SOURCE_EXPERIMENTS.md` and `web/public/data/findings.json`. |
-| Signature experiences | Home reveal + destinations + guided tour; `/journey` (4 profiles on pedestrian graphs, slope colouring, 3D terrain, elevation profiles). |
+| Signature experiences | Home reveal + destinations + guided tour; `/journey` (4 profiles on pedestrian graphs, slope colouring, 3D terrain, elevation profiles); survey priorities (`pipeline.build_survey`, coverage page + explorer layer). |
 | Web app | Routes `/` (product home), `/journey`, `/explore` (map, details, area analysis, comparison, search, live OSM mode), `/coverage`, `/methodology`, `/about`, plus archive routes `/amsterdam`, `/check`, `/addresses`, `/research`. All static. |
 | Tests | pytest 80 incl. doctests (offline source/agreement tests included) · Vitest 160 (layer-codec parity, live-parser parity on real Overpass data, style-spec validation of every map layer, search, analysis, URL state) · Playwright 26 (13 scenarios × desktop/mobile) incl. explore, comparison, coverage, methodology, all axe-clean. |
 | CI | Python lint/tests; web lint/typecheck/test/build; e2e. |
@@ -59,6 +59,21 @@ remain available as a research archive.
   - Gentle slopes: 1.99 km with 12 m of climbing.
   - "Only documented step-free": often finds no path, because unknown crossings break every way.
 
+## Survey priorities (2026-11-30)
+`pipeline.build_survey` samples about 500 trips per region between named places 300–1,500 m
+apart, routes them with the "avoid steps" profile, and greedily orders the unknown elements
+they depend on.
+
+| Region | Trips with nothing unknown today | After surveying the top 10 |
+|---|---|---|
+| Amsterdam Nieuwmarkt | 5% | 21% |
+| Osdorp | 23% | 35% |
+| Seattle | 61% | 72% |
+| DC | 52% | 60% |
+
+Top targets are mostly streets without mapped sidewalks. In Amsterdam these are named historic
+lanes; in the US they are unnamed service roads and alleys.
+
 ## Important technical decisions
 - **Small curated regions + live mode** instead of whole cities: sources can be cross-checked
   where they overlap, the static bundle stays small, and OSM-only live mode covers the rest.
@@ -85,8 +100,7 @@ remain available as a research archive.
 - The repository has no source-code licence file; that decision belongs to the team and the owner.
 
 ## Next steps (highest value first)
-0. Signature follow-ups: survey-priority layer ("where would a survey help most"),
-   neighbourhood comparison ("accessibility divide") with appropriate statistics, and
+0. Signature follow-ups: neighbourhood comparison ("accessibility divide") with appropriate statistics, and
    journey links from destination summaries.
 1. **More regions with authoritative inventories** (e.g. NYC pedestrian-ramp survey with
    measured slopes; Chicago/Pittsburgh with Project Sidewalk), keeping regions small.

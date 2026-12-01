@@ -5,6 +5,10 @@ All notable changes to AccessMap. Dates are 2026.
 ## [2.1.0-dev] — unreleased (branch `feature/accessmap-v2`) — map-first, multi-source product
 
 ### Added (signature experiences)
+- Survey priorities (`accessmap/survey.py`, `pipeline/build_survey.py`). About 500 trips per
+  region between real places identify the unknown crossings, kerbs and streets that matter
+  most. They are shown as a resolution curve and a ranked list on `/coverage`, as an explorer
+  layer, and in the tour.
 - Home page rebuilt around the human problem. A draggable "typical map vs what is documented"
   reveal on real Seattle data, real destinations for "the last 300 metres", and signature
   experience cards.

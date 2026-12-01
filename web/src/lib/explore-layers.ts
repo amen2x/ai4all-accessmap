@@ -24,7 +24,7 @@ export const C = {
   violet: "#6b5b95",
 } as const;
 
-export type LayerKey = "coverage" | "paths" | "crossings" | "kerbs" | "barriers" | "places" | "ps" | "psStreets" | "ramps" | "sidewalks" | "pmr";
+export type LayerKey = "survey" | "coverage" | "paths" | "crossings" | "kerbs" | "barriers" | "places" | "ps" | "psStreets" | "ramps" | "sidewalks" | "pmr";
 
 export interface LegendItem {
   label: string;
@@ -42,6 +42,7 @@ export interface LayerDef {
 }
 
 export const LAYERS: LayerDef[] = [
+  { key: "survey", file: "survey_targets", label: "Survey priorities", group: "Analysis", description: "Unknown crossings, kerbs and streets that the most sample trips between real places depend on. Bigger = more trips.", defaultOn: false },
   { key: "coverage", file: "coverage", label: "Documentation coverage", group: "Analysis", description: "Share of crossings, path length and places that carry accessibility tags in OpenStreetMap, per hexagon (~0.1 km²).", defaultOn: false },
   { key: "paths", file: "osm_paths", label: "Sidewalks & paths", group: "OpenStreetMap", description: "Pedestrian ways mapped in OpenStreetMap.", defaultOn: true },
   { key: "crossings", file: "osm_points", label: "Crossings (kerb evidence)", group: "OpenStreetMap", description: "Each crossing combines kerb tags on the crossing, its end nodes, or kerbs within 12 m.", defaultOn: true },
@@ -198,6 +199,10 @@ export const PMR_LEGEND: LegendItem[] = [
 ];
 
 // ------------------------------------------------------------------ coverage
+
+export const SURVEY_LEGEND: LegendItem[] = [
+  { label: "Unknown that sample trips depend on (larger = more trips)", color: C.violet, shape: "dot" },
+];
 
 export const COVERAGE_STOPS: Array<[number, string]> = [
   [0, "#efe9db"],

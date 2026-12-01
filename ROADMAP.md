@@ -38,7 +38,7 @@ multi-source accessibility-infrastructure product. ✅ done · 🔄 in progress 
 - ✅ "See the hills": DEM-derived grades (AWS Terrain Tiles), slope colouring, hillshade, 3D terrain;
   grades validated against Project Sidewalk (r 0.99 Seattle, 0.95 DC; not meaningful in flat Amsterdam)
 - ⏳ "Accessibility divide": neighbourhood comparison with appropriate statistics
-- ⏳ Survey-priority layer ("where would a survey help most")
+- ✅ Survey priorities: trip-weighted greedy ranking of unknown crossings, kerbs and streets (coverage page + explorer layer + tour)
 
 ## Milestone 8 — Depth (next, in priority order)
 - ⏳ More regions with authoritative data (NYC ramp survey; Chicago, Pittsburgh)

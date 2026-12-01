@@ -207,6 +207,14 @@ export default function MethodologyPage() {
           Width and incline are reported separately because they are almost never tagged; including them would make every index near zero and hide
           the differences that matter. See <Link href="/coverage" className="font-bold text-brand underline">Data coverage</Link>.
         </p>
+        <p className="prose-am">
+          <strong>Survey priorities.</strong> Coverage says where data is missing; it does not say where that matters. AccessMap samples about 500
+          trips per region between named places 300–1,500 m apart, routes each with the &ldquo;avoid steps&rdquo; profile, and records every unknown
+          element the route depends on: crossings with unknown kerbs, kerbs of unknown type, and streets without mapped sidewalks. A greedy
+          selection then orders survey targets by how many trips each would fully resolve, breaking ties by how many trips pass through it. The
+          resulting curve shows how much uncertainty a small survey would remove. A survey can confirm a barrier as easily as clear one, so the curve
+          measures knowledge gained, not accessibility.
+        </p>
       </Section>
 
       <Section id="analysis" title="Area analysis and comparison">

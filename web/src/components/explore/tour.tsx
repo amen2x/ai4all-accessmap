@@ -9,6 +9,7 @@ import type { ExploreState } from "@/lib/explore-state";
 import type { RegionMeta } from "@/lib/regions";
 
 import findings from "../../../public/data/findings.json";
+import surveySummary from "../../../public/data/survey.json";
 
 /**
  * A short, user-paced guided tour through real places. Every number shown is
@@ -84,15 +85,18 @@ export const TOUR: TourStep[] = [
   },
   {
     title: "Mapping the unknown",
-    patch: { region: SEA, layers: L("coverage"), at: null, sel: null, dest: null },
+    patch: { region: SEA, layers: L("coverage", "survey"), at: null, sel: null, dest: null },
     camera: { center: [-122.3175, 47.6175], zoom: 14.2 },
-    body: ({ region }) => (
-      <>
-        Each hexagon shows how much of its crossings, paths and places carry accessibility details. Pale hexagons are where a survey would teach us
-        the most. In this neighbourhood, {n(region?.coverage.cells_without_kerb_info as number)} of {n(region?.coverage.cells_with_crossings as number)}{" "}
-        hexagons with crossings have no kerb information at all.
-      </>
-    ),
+    body: () => {
+      const sv = (surveySummary.regions as Record<string, { baseline_resolved_share: number; resolved_share_after_10: number | null; trips_routed: number }>)[SEA];
+      return (
+        <>
+          Hexagons show how much of each area is documented. Purple circles go further: across {n(sv?.trips_routed)} sample trips between real
+          places, only {Math.round((sv?.baseline_resolved_share ?? 0) * 100)}% avoid everything unknown. Checking the ten places marked here would
+          raise that to {Math.round((sv?.resolved_share_after_10 ?? 0) * 100)}%.
+        </>
+      );
+    },
   },
   {
     title: "Same destination, different journey",

@@ -35,7 +35,7 @@ describe("layer codec parity with Python", () => {
 describe("explorer map style", () => {
   it("every layer is valid MapLibre style spec", () => {
     const sources = Object.fromEntries(
-      ["regions", "coverage", "ps_streets", "sidewalks", "pmr", "osm_paths", "ramps", "osm_points", "ps_labels", "circles", "selection"].map((id) => [
+      ["regions", "survey_targets", "coverage", "ps_streets", "sidewalks", "pmr", "osm_paths", "ramps", "osm_points", "ps_labels", "circles", "selection"].map((id) => [
         id,
         { type: "geojson", data: { type: "FeatureCollection", features: [] } },
       ]),

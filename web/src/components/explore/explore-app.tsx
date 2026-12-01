@@ -7,6 +7,7 @@ import { analyzeArea, compareShares, type RegionLayers } from "@/lib/analysis";
 import { decodeSegments, loadJson, type SegmentsFile, type SegmentStore } from "@/lib/data";
 import {
   BARRIER_LEGEND,
+  SURVEY_LEGEND,
   COVERAGE_LEGEND,
   CROSSING_LEGEND,
   KERB_LEGEND,
@@ -38,6 +39,7 @@ import { Legend } from "./legend";
 import { SearchBox, type PickedLocation } from "./search-box";
 
 const LEGENDS: Partial<Record<LayerKey, LegendItem[]>> = {
+  survey: SURVEY_LEGEND,
   coverage: COVERAGE_LEGEND,
   crossings: CROSSING_LEGEND,
   kerbs: KERB_LEGEND,
@@ -49,7 +51,7 @@ const LEGENDS: Partial<Record<LayerKey, LegendItem[]>> = {
   pmr: PMR_LEGEND,
 };
 
-const DATA_FILES = ["osm_paths", "osm_points", "ps_labels", "ps_streets", "ramps", "sidewalks", "coverage"] as const;
+const DATA_FILES = ["osm_paths", "osm_points", "ps_labels", "ps_streets", "ramps", "sidewalks", "coverage", "survey_targets"] as const;
 
 type Load = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; index: RegionsIndex };
 

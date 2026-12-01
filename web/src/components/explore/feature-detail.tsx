@@ -166,6 +166,22 @@ function describe(layer: LayerKey, p: Props): { title: string; rows: Row[] } {
           { label: "Assessed", value: v(p.assessed) },
         ],
       };
+    case "survey": {
+      const what = { crossing: "Crossing with unknown kerbs", kerb: "Kerb of unknown type", street: "Street without mapped sidewalks" }[p.kind as string] ?? "Unknown element";
+      return {
+        title: `Survey priority #${p.rank}: ${(p.name as string) ?? what}`,
+        rows: [
+          { label: "What is unknown", value: what, evidence: "derived" },
+          { label: "Sample trips through it", value: v(p.trips_through), evidence: "derived", note: "Trips between named places 300–1,500 m apart, routed with the avoid-steps profile." },
+          {
+            label: "Trips fully documented after surveying the top " + String(p.rank),
+            value: typeof p.resolved_share_after === "number" ? `${Math.round((p.resolved_share_after as number) * 100)}%` : null,
+            evidence: "derived",
+            note: "A survey removes uncertainty; it may also confirm a barrier.",
+          },
+        ],
+      };
+    }
     case "coverage": {
       const pct = (a: unknown, b: unknown) => (typeof a === "number" && typeof b === "number" && b > 0 ? `${Math.round((a / b) * 100)}% (${Math.round(a)} of ${Math.round(b)})` : null);
       return {

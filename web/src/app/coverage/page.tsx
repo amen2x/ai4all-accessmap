@@ -5,6 +5,8 @@ import { fmtInt } from "@/components/ui";
 import { hexPaths, rampColor, readLayer, readRegionsIndex } from "@/lib/coverage-server";
 import type { RegionMeta } from "@/lib/regions";
 
+import { SurveyPriority } from "./survey-priority";
+
 export const metadata: Metadata = {
   title: "Data coverage",
   description:
@@ -135,6 +137,7 @@ function RegionCard({ r }: { r: RegionMeta }) {
           </div>
         )}
       </dl>
+      <SurveyPriority region={r} />
     </article>
   );
 }
