@@ -9,6 +9,8 @@ import type { ExploreState } from "@/lib/explore-state";
 import type { RegionMeta } from "@/lib/regions";
 
 import findings from "../../../public/data/findings.json";
+import evidenceSummary from "../../../public/data/evidence.json";
+import networkSummary from "../../../public/data/network.json";
 import surveySummary from "../../../public/data/survey.json";
 
 /**
@@ -37,6 +39,12 @@ const kappa = (id: string) => seaPairs.find((p) => p.id === id)?.kappa ?? null;
 const agreeWord = (k: number | null) => (k === null ? "–" : k >= 0.6 ? "agree well" : k >= 0.4 ? "agree moderately" : k >= 0.2 ? "agree only fairly" : "barely agree");
 
 const n = (x: number | undefined) => (x ?? 0).toLocaleString("en-US");
+const km = (m: number | undefined) => (m === undefined ? "–" : m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`);
+
+const seaEvidence = (evidenceSummary.regions as Record<string, { locations: number; counts: Record<string, number> }>)[SEA];
+const seaNetwork = (
+  networkSummary.regions as Array<{ region: string; step_free: { components: number; largest_share: number; top_bridge_cut_m: number | null } }>
+).find((r) => r.region === SEA)?.step_free;
 
 export const TOUR: TourStep[] = [
   {
@@ -75,16 +83,21 @@ export const TOUR: TourStep[] = [
       ),
   },
   {
-    title: "Three sources, one corner",
-    patch: { region: SEA, layers: L("paths", "crossings", "ps", "ramps", "disagree"), at: null, sel: null, dest: null },
-    camera: { center: [-122.3209, 47.6152], zoom: 17.6 },
-    body: () => (
-      <>
-        Volunteer mappers (dots), people labelling street photos (Project Sidewalk) and the city&apos;s own ramp inventory all describe these
-        corners. Matched corner by corner, OpenStreetMap and Project Sidewalk {agreeWord(kappa("osm_vs_ps"))}; the city inventory and OpenStreetMap{" "}
-        {agreeWord(kappa("inventory_vs_osm"))}. Ringed corners are where they contradict each other. That is why AccessMap shows each source separately, with its date.
-      </>
-    ),
+    title: "Three sources, one corner: how sure are we?",
+    patch: { region: SEA, layers: L("paths", "evidence"), at: null, sel: null, dest: null },
+    camera: { center: [-122.3209, 47.6152], zoom: 16.8 },
+    body: () => {
+      const c = seaEvidence?.counts ?? {};
+      return (
+        <>
+          Volunteer mappers, people labelling street photos (Project Sidewalk) and the city&apos;s own inventory all describe these corners. Of{" "}
+          {n(seaEvidence?.locations)} corners here, {n(c.agreeing)} have sources that agree, {n(c.single)} rest on one source, {n(c.conflicting)}{" "}
+          conflict and {n(c.outdated)} rely on old records; {n(c.unknown)} crossings have nothing recorded. Matched corner by corner, OpenStreetMap
+          and Project Sidewalk {agreeWord(kappa("osm_vs_ps"))}. Fixed rules decide each status, with no invented confidence. Click a corner to see
+          every source and its date.
+        </>
+      );
+    },
   },
   {
     title: "Mapping the unknown",
@@ -96,7 +109,12 @@ export const TOUR: TourStep[] = [
         <>
           Hexagons show how much of each area is documented. Purple circles go further: across {n(sv?.trips_routed)} sample trips between real
           places, only {Math.round((sv?.baseline_resolved_share ?? 0) * 100)}% avoid everything unknown. Checking the ten places marked here would
-          raise that to {Math.round((sv?.resolved_share_after_10 ?? 0) * 100)}%.
+          raise that to {Math.round((sv?.resolved_share_after_10 ?? 0) * 100)}%. That is a simulation: surveying makes a place known, not
+          accessible.{" "}
+          <Link href="/survey?region=seattle-capitol-hill" className="font-bold text-brand underline underline-offset-2">
+            Try a survey budget
+          </Link>
+          .
         </>
       );
     },
@@ -123,11 +141,24 @@ export const TOUR: TourStep[] = [
     body: () => (
       <>
         The shortest walk, the gentlest climb and a route without steps can be three different paths, and some routes only exist if you trust
-        unknown kerbs.{" "}
+        unknown kerbs. The journey page also shows every trade-off between distance, climbing, barriers and unknowns.{" "}
         <Link href="/journey" className="font-bold text-brand underline underline-offset-2">
           Compare journeys on real sidewalks
         </Link>
         .
+      </>
+    ),
+  },
+  {
+    title: "Where the step-free network hangs by a thread",
+    patch: { region: SEA, layers: L("paths", "weak"), at: null, vs: null, sel: null, dest: null },
+    camera: { center: [-122.3215, 47.6175], zoom: 14.4 },
+    body: () => (
+      <>
+        Leave out steps and documented raised kerbs, and Capitol Hill&apos;s walkable network falls into {n(seaNetwork?.components)} pieces; the
+        largest holds {Math.round((seaNetwork?.largest_share ?? 0) * 100)}% of it. Black dots are single links that hold the rest together: losing
+        the most critical one would cut off {km(seaNetwork?.top_bridge_cut_m ?? undefined)}. Click a dot for details. Orange dots are steps or kerbs that cut the most
+        network off. This is what OpenStreetMap documents, not a ground survey.
       </>
     ),
   },
@@ -137,7 +168,7 @@ export const TOUR: TourStep[] = [
     camera: { center: [-122.3205, 47.6155], zoom: 15 },
     body: () => (
       <>
-        Search a street or place, click anything on the map for details, or drop an area to analyse. Outside the four curated neighbourhoods,
+        Search a street or place, click anything on the map for details, or drop an area to analyse. Outside the five curated neighbourhoods,
         search any city and load what OpenStreetMap documents there.
       </>
     ),

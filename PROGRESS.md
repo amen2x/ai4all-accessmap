@@ -208,4 +208,4 @@ Lighthouse could not be run here: the auto-mode classifier denied running it via
 5. **X2 follow-up:** sidewalk-level features and effort-aware labels. (The data-age check is
    done: see "Evidence status" above.)
 6. **Pareto in a Web Worker** if long trips on low-end devices show jank (2–32 ms in Node today).
-7. **Guided demo update** covering evidence status, trade-offs and the survey planner.
+7. ✅ Guided tour now covers evidence status, the survey planner and weak links (8 steps).
