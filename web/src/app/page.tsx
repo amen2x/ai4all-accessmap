@@ -35,6 +35,25 @@ export default function Home() {
               detour, or a dead end. Most maps can&apos;t tell you where those are. AccessMap shows what is known about the sidewalks around you,
               and is honest about what isn&apos;t.
             </p>
+            <form action="/explore" method="get" role="search" className="max-w-[34rem]">
+              <label htmlFor="home-search" className="mb-1.5 block text-sm font-bold text-ink-2">
+                Look up a real place
+              </label>
+              <div className="flex gap-2">
+                <input
+                  id="home-search"
+                  name="q"
+                  type="search"
+                  required
+                  placeholder="Try “Seattle Central College” or “library”"
+                  className="h-12 min-w-0 flex-1 rounded-full border border-rule-strong bg-surface px-5 text-base placeholder:text-ink-3"
+                />
+                <button type="submit" className="h-12 rounded-full bg-brand px-6 font-bold text-white hover:bg-brand-strong">
+                  Explore
+                </button>
+              </div>
+              <p className="mt-1.5 text-xs text-ink-3">Neighbourhoods in Seattle, New York, Washington DC and Amsterdam, or any coordinates.</p>
+            </form>
             <div className="flex flex-wrap gap-3">
               <Link href="/explore?tour=1" className="inline-flex items-center gap-2 rounded-full bg-ink px-6 py-3.5 font-bold text-white hover:bg-brand-strong">
                 <svg viewBox="0 0 20 20" className="h-4 w-4" aria-hidden="true">

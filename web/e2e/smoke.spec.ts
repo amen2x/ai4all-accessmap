@@ -36,6 +36,14 @@ test("home page leads into the product", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("home search hands a place to the explorer", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Look up a real place").fill("Tenement Museum");
+  await page.getByRole("button", { name: "Explore", exact: true }).click();
+  await expect(page).toHaveURL(/region=nyc-lower-east-side/, { timeout: 30_000 });
+  await expect(page.getByRole("region", { name: /The last 300 m to Lower East Side Tenement Museum/ })).toBeVisible({ timeout: 30_000 });
+});
+
 test("explore: region analysis, layers, search and shareable URL", async ({ page, isMobile }) => {
   const errors = trackErrors(page);
   await page.goto("/explore?region=seattle-capitol-hill");

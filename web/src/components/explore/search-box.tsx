@@ -80,12 +80,16 @@ export function SearchBox({
   regions,
   activeRegion,
   onPick,
+  initialQuery = null,
 }: {
   regions: RegionMeta[];
   activeRegion: string | null;
   onPick: (p: PickedLocation) => void;
+  /** A query handed over in the URL (e.g. from the home page); run once when the gazetteer is ready. */
+  initialQuery?: string | null;
 }) {
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(initialQuery ?? "");
+  const ranInitial = useRef(false);
   const [focused, setFocused] = useState(false);
   const [active, setActive] = useState(-1);
   const [world, setWorld] = useState<{ query: string; status: Status; results: WorldResult[] } | null>(null);
@@ -121,6 +125,20 @@ export function SearchBox({
       .then((res) => setWorld({ query, status: "ready", results: res }))
       .catch(() => setWorld({ query, status: "error", results: [] }));
   };
+
+  // Run a handed-over query once: go straight to a confident match, otherwise show the suggestions.
+  useEffect(() => {
+    if (ranInitial.current || !initialQuery || gaz.status !== "ready") return;
+    ranInitial.current = true;
+    queueMicrotask(() => {
+      if (coord) onPick({ lon: coord.lon, lat: coord.lat, label: `${coord.lat.toFixed(5)}, ${coord.lon.toFixed(5)}` });
+      else if (results[0] && results[0].match !== "partial") pickLocal(results[0]);
+      else {
+        setFocused(true);
+        inputRef.current?.focus();
+      }
+    });
+  });
 
   const submit = () => {
     if (coord) {

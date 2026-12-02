@@ -282,7 +282,7 @@ function ExploreReady({ index }: { index: RegionsIndex }) {
             <div className="space-y-5 p-4">
               <div>
                 <h1 className="sr-only">Explore accessibility infrastructure</h1>
-                <SearchBox regions={index.regions} activeRegion={ui.region} onPick={onPick} />
+                <SearchBox regions={index.regions} activeRegion={ui.region} onPick={onPick} initialQuery={ui.q} />
               </div>
     
               {notice && (

@@ -21,6 +21,8 @@ export interface ExploreState {
   destName: string | null;
   /** Guided tour step (0-based) or null. */
   tour: number | null;
+  /** One-shot search query handed over from another page (not re-serialised). */
+  q: string | null;
 }
 
 export const RADII = [150, 300, 500, 800] as const;
@@ -37,6 +39,7 @@ export const DEFAULT_EXPLORE: ExploreState = {
   dest: null,
   destName: null,
   tour: null,
+  q: null,
 };
 
 const LAYER_KEYS = new Set<string>(LAYERS.map((l) => l.key));
@@ -70,6 +73,8 @@ export function parseExploreState(search: string): ExploreState {
   if (dest && /^[a-z0-9-]{1,60}$/.test(dest) && s.at) s.dest = dest;
   const dn = q.get("dn");
   if (dn && s.at) s.destName = dn.replace(/[<>]/g, "").slice(0, 80);
+  const query = q.get("q");
+  if (query) s.q = query.replace(/[<>]/g, "").slice(0, 120);
   const tour = q.get("tour");
   if (tour !== null) s.tour = Math.max(0, Math.min(20, (Number(tour) || 1) - 1));
   const r = Number(q.get("r"));
