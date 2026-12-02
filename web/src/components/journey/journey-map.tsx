@@ -5,6 +5,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import type { ExpressionSpecification, GeoJSONSource, LayerSpecification, Map as MlMap, MapMouseEvent } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 
+import { useSheetInset } from "@/components/app-shell";
 import { createBaseMap, prefersReducedMotion } from "@/lib/basemap";
 import { edgeGrade, type Graph } from "@/lib/routing";
 
@@ -88,6 +89,11 @@ export function JourneyMap({
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MlMap | null>(null);
   const [ready, setReady] = useState(false);
+  const sheetInset = useSheetInset();
+  useEffect(() => {
+    // Keep the camera's focus above the mobile bottom sheet.
+    mapRef.current?.setPadding({ top: 0, left: 0, right: 0, bottom: Math.min(sheetInset, (mapRef.current?.getContainer().clientHeight ?? 0) * 0.7) });
+  }, [ready, sheetInset]);
   const fitted = useRef("");
   const latest = useRef({ clickMode, onPick });
   useEffect(() => {

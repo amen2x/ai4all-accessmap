@@ -27,7 +27,7 @@ function ShareRow({ s }: { s: Share }) {
 function Fact({ value, label, tone = "neutral" }: { value: string; label: string; tone?: "bad" | "good" | "neutral" }) {
   const color = tone === "bad" ? "text-fails" : tone === "good" ? "text-meets" : "text-ink";
   return (
-    <div className="rounded-md border border-rule bg-paper px-3 py-2">
+    <div className="border-t border-rule pt-2 pb-1">
       <div className={`text-lg font-bold tabular-nums ${color}`}>{value}</div>
       <div className="text-xs leading-snug text-ink-3">{label}</div>
     </div>
@@ -63,7 +63,7 @@ export function AreaReport({ a, title, onFocus }: { a: AreaAnalysis; title: stri
         )}
       </div>
 
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-x-5 gap-y-3">
         <Fact value={fmtInt(a.steps.count)} label={`stairways mapped${a.steps.count ? `, ${fmtInt(stepsNoRamp)} without a documented ramp` : ""}`} tone={stepsNoRamp > 0 ? "bad" : "neutral"} />
         <Fact value={fmtInt(a.barriers.count)} label="point barriers (bollards, gates…)" />
         <Fact value={km(a.paths.totalM)} label="sidewalks & paths mapped" />
@@ -76,7 +76,7 @@ export function AreaReport({ a, title, onFocus }: { a: AreaAnalysis; title: stri
         <div>
           <h4 className="mb-1 text-sm font-bold">Project Sidewalk audits</h4>
           {a.ps.auditedM > 0 || psProblems > 0 ? (
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-x-5 gap-y-3">
               <Fact value={km(a.ps.auditedM)} label="street length audited" />
               <Fact value={fmtInt(psProblems)} label="problems labelled (not disputed)" tone={psProblems ? "bad" : "neutral"} />
               <Fact value={fmtInt(n(a.ps.labels, "CurbRamp"))} label="curb ramps labelled" tone="good" />
@@ -91,7 +91,7 @@ export function AreaReport({ a, title, onFocus }: { a: AreaAnalysis; title: stri
       {a.ramps && (
         <div>
           <h4 className="mb-1 text-sm font-bold">City curb-ramp inventory</h4>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-x-5 gap-y-3">
             <Fact value={fmtInt(n(a.ramps.presence, "present"))} label="ramps recorded" tone="good" />
             <Fact value={fmtInt(n(a.ramps.presence, "missing"))} label="corners recorded without a ramp" tone={n(a.ramps.presence, "missing") ? "bad" : "neutral"} />
             <Fact value={fmtInt(n(a.ramps.condition, "poor", "very_poor", "non_compliant"))} label="ramps poor or non-compliant" tone="bad" />

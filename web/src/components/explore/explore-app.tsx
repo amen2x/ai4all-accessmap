@@ -33,6 +33,8 @@ import { bboxBounds, layerUrl, loadRegionsIndex, regionContaining, type RegionMe
 
 import { buildGeoJson } from "@/components/explorer/segment-map";
 
+import { AppShell } from "@/components/app-shell";
+
 import { AreaReport } from "./area-report";
 import { TOUR, TourCard } from "./tour";
 import { DESTINATIONS, destinationById } from "@/lib/destinations";
@@ -270,190 +272,198 @@ function ExploreReady({ index }: { index: RegionsIndex }) {
   };
 
   return (
-    <div className="flex h-[calc(100dvh-3.5rem)] flex-col lg:grid lg:grid-cols-[400px_1fr]">
-      <aside aria-label="Explorer controls" className="order-2 min-h-0 flex-1 overflow-y-auto border-rule bg-paper lg:order-1 lg:border-r">
-        <div className="space-y-5 p-4">
-          <div>
-            <h1 className="sr-only">Explore accessibility infrastructure</h1>
-            <SearchBox regions={index.regions} activeRegion={ui.region} onPick={onPick} />
-          </div>
-
-          {notice && (
-            <div role="status" className="rounded-md border border-rule-strong bg-sunken p-3 text-sm text-ink-2">
-              <p>{notice}</p>
-              {offer && (
-                <button
-                  type="button"
-                  className="mt-2 rounded-md bg-brand px-3 py-2 text-sm font-bold text-white hover:bg-brand-strong"
-                  onClick={() => {
-                    const p: [number, number] = [offer.lon, offer.lat];
-                    update({ region: null, live: p, at: p, vs: null, sel: null, radius: Math.min(ui.radius, 500) });
-                    setNotice(null);
-                    setOffer(null);
-                  }}
-                >
-                  Load live OpenStreetMap data ({LIVE_RADIUS_M} m)
-                </button>
-              )}
-            </div>
-          )}
-
-          {/* The answer first: feature details and the area summary come before setup controls. */}
-          {ui.sel && (
-            <FeatureDetail
-              layer={ui.sel.layer}
-              index={ui.sel.index}
-              data={selData}
-              pmrSegment={ui.sel.layer === "pmr" && pmr ? (pmr.segments[ui.sel.index] ?? null) : null}
-              onClose={() => update({ sel: null })}
-            />
-          )}
-
-          {status === "loading" && ui.at && <Skeleton className="h-48" />}
-          {dest && analysisA && !analysisB && (() => {
-            const stop = nearestTransit(layers.osm_points, dest.lon, dest.lat);
-            const other = DESTINATIONS.find((x) => x.regionId === dest.regionId && x.id !== dest.id);
-            const from = stop ?? (other ? { name: other.name, lon: other.lon, lat: other.lat, distanceM: null } : null);
-            if (!from) return null;
-            const q = new URLSearchParams({ region: dest.regionId, a: `${from.lon},${from.lat}`, b: `${dest.lon},${dest.lat}`, an: from.name, bn: dest.name });
-            return (
-              <Link href={`/journey?${q.toString()}`} className="flex items-center justify-between rounded-lg border border-ink bg-surface px-4 py-3 font-bold hover:bg-sunken">
-                <span>
-                  Compare journeys to {dest.name}
-                  <span className="block text-xs font-normal text-ink-3">
-                    from {stop ? `the nearest transit stop, ${from.name}${stop.distanceM ? ` (${Math.round(stop.distanceM)} m away)` : ""}` : from.name}: shortest, gentlest, step-free
-                  </span>
-                </span>
-                <span aria-hidden="true">→</span>
-              </Link>
-            );
-          })()}
-          {analysisA && !analysisB && (
-            <AreaReport
-              a={analysisA}
-              title={dest ? `The last ${ui.radius} m to ${dest.name}` : "Area summary"}
-              onFocus={(it) => {
-                update({ sel: { layer: it.layer, index: it.index } });
-                setFlyTo({ center: [it.lon, it.lat], zoom: 18.5, key: Date.now() });
-              }}
-            />
-          )}
-          {analysisA && analysisB && <Comparison a={analysisA} b={analysisB} />}
-
-          {liveCenter && !region && <LiveSection center={liveCenter} status={live.status} message={live.message} counts={layers} />}
-
-          {!liveCenter && <RegionSection index={index} region={region} onSelect={selectRegion} status={status} />}
-
-          {(region || liveCenter) && (
-            <section aria-labelledby="tools-h" className="space-y-2">
-              <h2 id="tools-h" className="text-sm font-bold uppercase tracking-wide text-ink-3">
-                Analyse an area
-              </h2>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  aria-pressed={clickMode === "a"}
-                  onClick={() => setClickMode((m) => (m === "a" ? "inspect" : "a"))}
-                  className="rounded-md border border-rule-strong px-3 py-2 text-sm font-bold aria-pressed:border-brand aria-pressed:bg-brand-soft"
-                >
-                  {clickMode === "a" ? "Click the map…" : ui.at ? "Move area" : "Pick on map"}
-                </button>
-                <button type="button" onClick={analyseCentre} className="rounded-md border border-rule-strong px-3 py-2 text-sm">
-                  Use map centre
-                </button>
-                <label className="ml-auto flex items-center gap-1.5 text-sm">
-                  Radius
-                  <select className="rounded-md border border-rule-strong bg-surface px-2 py-1.5" value={ui.radius} onChange={(e) => update({ radius: Number(e.target.value) })}>
-                    {RADII.filter((r) => !liveCenter || r <= 500).map((r) => (
-                      <option key={r} value={r}>
-                        {r} m
-                      </option>
-                    ))}
-                  </select>
-                </label>
+    <>
+      <AppShell
+        label="Explorer controls"
+        mode="explore"
+        region={ui.region}
+        panel={
+          <>
+            <div className="space-y-5 p-4">
+              <div>
+                <h1 className="sr-only">Explore accessibility infrastructure</h1>
+                <SearchBox regions={index.regions} activeRegion={ui.region} onPick={onPick} />
               </div>
-              {ui.at && (
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    aria-pressed={clickMode === "b"}
-                    onClick={() => setClickMode((m) => (m === "b" ? "inspect" : "b"))}
-                    className="rounded-md border border-rule-strong px-3 py-2 text-sm aria-pressed:border-[#6b5b95] aria-pressed:bg-[#efeaf7]"
-                  >
-                    {clickMode === "b" ? "Click a second spot…" : ui.vs ? "Move comparison" : "Compare with another spot"}
-                  </button>
-                  <button type="button" onClick={() => update({ at: null, vs: null })} className="rounded-md px-3 py-2 text-sm text-ink-3 underline">
-                    Clear
-                  </button>
+    
+              {notice && (
+                <div role="status" className="rounded-md border border-rule-strong bg-sunken p-3 text-sm text-ink-2">
+                  <p>{notice}</p>
+                  {offer && (
+                    <button
+                      type="button"
+                      className="mt-2 rounded-md bg-brand px-3 py-2 text-sm font-bold text-white hover:bg-brand-strong"
+                      onClick={() => {
+                        const p: [number, number] = [offer.lon, offer.lat];
+                        update({ region: null, live: p, at: p, vs: null, sel: null, radius: Math.min(ui.radius, 500) });
+                        setNotice(null);
+                        setOffer(null);
+                      }}
+                    >
+                      Load live OpenStreetMap data ({LIVE_RADIUS_M} m)
+                    </button>
+                  )}
                 </div>
               )}
-              {!ui.at && <p className="text-xs text-ink-3">Summarises what every source documents within the radius, and what is unknown.</p>}
-            </section>
-          )}
-
-
-          <LayerSection ui={ui} enabled={enabled} available={available} toggle={toggleLayer} setPathColor={(m) => update({ pathColor: m })} />
-
-          <p className="border-t border-rule pt-3 text-xs text-ink-3">
-            AccessMap shows what sources document. It is not a navigation aid and does not certify that any place is accessible. Unknown means no source records it.
-          </p>
-        </div>
-      </aside>
-
-      <div className="relative order-1 h-[52dvh] shrink-0 lg:order-2 lg:h-full">
-        <ExploreMap
-          regions={index.regions}
-          region={region}
-          data={layers}
-          pmrGeoJson={pmrGeoJson}
-          enabled={enabled}
-          pathColorMode={ui.pathColor}
-          selection={ui.sel}
-          circles={circles}
-          clickMode={clickMode === "inspect" ? "inspect" : "place"}
-          onSelect={(sel) => update({ sel })}
-          onPlace={(p) => {
-            const r = regionContaining(index, p[0], p[1]);
-            if (!r && inLive(p)) {
-              if (clickMode === "a") update({ at: p });
-              else if (clickMode === "b") update({ vs: p });
-              setClickMode("inspect");
-              return;
-            }
-            if (!r) {
-              setNotice(liveCenter ? `That spot is outside the ${LIVE_RADIUS_M} m live area.` : "That spot is outside the curated regions.");
-              return;
-            }
-            if (clickMode === "a") update({ region: r.id, at: p, vs: r.id === ui.region ? ui.vs : null, dest: null, destName: null });
-            else if (clickMode === "b") {
-              if (r.id !== ui.region) setNotice("Comparisons use one region's data; pick a spot in the same region.");
-              else update({ vs: p });
-            }
-            setClickMode("inspect");
-          }}
-          onRegionClick={(id) => selectRegion(id)}
-          onMoveEnd={(c) => (viewCenter.current = c)}
-          flyTo={flyTo ?? (region && !ui.at ? { center: region.center, bounds: bboxBounds(region.bbox), key: 0 } : null)}
-        />
-        {status === "loading" && (
-          <p role="status" className="absolute left-3 top-3 rounded-md bg-surface/95 px-3 py-1.5 text-sm shadow">
-            {region ? `Loading ${region.city} data…` : "Loading OpenStreetMap data…"}
-          </p>
-        )}
-        {status === "error" && (
-          <p role="alert" className="absolute left-3 top-3 rounded-md bg-fails-soft px-3 py-1.5 text-sm text-fails shadow">
-            Some layers failed to load. Reload to retry.
-          </p>
-        )}
-        {ui.tour !== null && <TourCard step={ui.tour} ctx={{ region, analysis: analysisA }} onStep={goToStep} onExit={() => update({ tour: null })} />}
-        {clickMode !== "inspect" && (
-          <p role="status" className="absolute inset-x-0 top-3 mx-auto w-fit rounded-md bg-ink px-3 py-1.5 text-sm text-white shadow">
-            Click the map to place {clickMode === "a" ? "the area" : "the comparison area"} · Esc to cancel
-          </p>
-        )}
-      </div>
+    
+              {/* The answer first: feature details and the area summary come before setup controls. */}
+              {ui.sel && (
+                <FeatureDetail
+                  layer={ui.sel.layer}
+                  index={ui.sel.index}
+                  data={selData}
+                  pmrSegment={ui.sel.layer === "pmr" && pmr ? (pmr.segments[ui.sel.index] ?? null) : null}
+                  onClose={() => update({ sel: null })}
+                />
+              )}
+    
+              {status === "loading" && ui.at && <Skeleton className="h-48" />}
+              {dest && analysisA && !analysisB && (() => {
+                const stop = nearestTransit(layers.osm_points, dest.lon, dest.lat);
+                const other = DESTINATIONS.find((x) => x.regionId === dest.regionId && x.id !== dest.id);
+                const from = stop ?? (other ? { name: other.name, lon: other.lon, lat: other.lat, distanceM: null } : null);
+                if (!from) return null;
+                const q = new URLSearchParams({ region: dest.regionId, a: `${from.lon},${from.lat}`, b: `${dest.lon},${dest.lat}`, an: from.name, bn: dest.name });
+                return (
+                  <Link href={`/journey?${q.toString()}`} className="flex items-center justify-between rounded-lg border border-ink bg-surface px-4 py-3 font-bold hover:bg-sunken">
+                    <span>
+                      Compare journeys to {dest.name}
+                      <span className="block text-xs font-normal text-ink-3">
+                        from {stop ? `the nearest transit stop, ${from.name}${stop.distanceM ? ` (${Math.round(stop.distanceM)} m away)` : ""}` : from.name}: shortest, gentlest, step-free
+                      </span>
+                    </span>
+                    <span aria-hidden="true">→</span>
+                  </Link>
+                );
+              })()}
+              {analysisA && !analysisB && (
+                <AreaReport
+                  a={analysisA}
+                  title={dest ? `The last ${ui.radius} m to ${dest.name}` : "Area summary"}
+                  onFocus={(it) => {
+                    update({ sel: { layer: it.layer, index: it.index } });
+                    setFlyTo({ center: [it.lon, it.lat], zoom: 18.5, key: Date.now() });
+                  }}
+                />
+              )}
+              {analysisA && analysisB && <Comparison a={analysisA} b={analysisB} />}
+    
+              {liveCenter && !region && <LiveSection center={liveCenter} status={live.status} message={live.message} counts={layers} />}
+    
+              {!liveCenter && <RegionSection index={index} region={region} onSelect={selectRegion} status={status} />}
+    
+              {(region || liveCenter) && (
+                <section aria-labelledby="tools-h" className="space-y-2">
+                  <h2 id="tools-h" className="text-sm font-bold uppercase tracking-wide text-ink-3">
+                    Analyse an area
+                  </h2>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      aria-pressed={clickMode === "a"}
+                      onClick={() => setClickMode((m) => (m === "a" ? "inspect" : "a"))}
+                      className="rounded-md border border-rule-strong px-3 py-2 text-sm font-bold aria-pressed:border-brand aria-pressed:bg-brand-soft"
+                    >
+                      {clickMode === "a" ? "Click the map…" : ui.at ? "Move area" : "Pick on map"}
+                    </button>
+                    <button type="button" onClick={analyseCentre} className="rounded-md border border-rule-strong px-3 py-2 text-sm">
+                      Use map centre
+                    </button>
+                    <label className="ml-auto flex items-center gap-1.5 text-sm">
+                      Radius
+                      <select className="rounded-md border border-rule-strong bg-surface px-2 py-1.5" value={ui.radius} onChange={(e) => update({ radius: Number(e.target.value) })}>
+                        {RADII.filter((r) => !liveCenter || r <= 500).map((r) => (
+                          <option key={r} value={r}>
+                            {r} m
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </div>
+                  {ui.at && (
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        aria-pressed={clickMode === "b"}
+                        onClick={() => setClickMode((m) => (m === "b" ? "inspect" : "b"))}
+                        className="rounded-md border border-rule-strong px-3 py-2 text-sm aria-pressed:border-[#6b5b95] aria-pressed:bg-[#efeaf7]"
+                      >
+                        {clickMode === "b" ? "Click a second spot…" : ui.vs ? "Move comparison" : "Compare with another spot"}
+                      </button>
+                      <button type="button" onClick={() => update({ at: null, vs: null })} className="rounded-md px-3 py-2 text-sm text-ink-3 underline">
+                        Clear
+                      </button>
+                    </div>
+                  )}
+                  {!ui.at && <p className="text-xs text-ink-3">Summarises what every source documents within the radius, and what is unknown.</p>}
+                </section>
+              )}
+    
+    
+              <LayerSection ui={ui} enabled={enabled} available={available} toggle={toggleLayer} setPathColor={(m) => update({ pathColor: m })} />
+    
+              <p className="border-t border-rule pt-3 text-xs text-ink-3">
+                AccessMap shows what sources document. It is not a navigation aid and does not certify that any place is accessible. Unknown means no source records it.
+              </p>
+            </div>
+          </>
+        }
+        map={
+          <div className="relative h-full w-full">
+            <ExploreMap
+              regions={index.regions}
+              region={region}
+              data={layers}
+              pmrGeoJson={pmrGeoJson}
+              enabled={enabled}
+              pathColorMode={ui.pathColor}
+              selection={ui.sel}
+              circles={circles}
+              clickMode={clickMode === "inspect" ? "inspect" : "place"}
+              onSelect={(sel) => update({ sel })}
+              onPlace={(p) => {
+                const r = regionContaining(index, p[0], p[1]);
+                if (!r && inLive(p)) {
+                  if (clickMode === "a") update({ at: p });
+                  else if (clickMode === "b") update({ vs: p });
+                  setClickMode("inspect");
+                  return;
+                }
+                if (!r) {
+                  setNotice(liveCenter ? `That spot is outside the ${LIVE_RADIUS_M} m live area.` : "That spot is outside the curated regions.");
+                  return;
+                }
+                if (clickMode === "a") update({ region: r.id, at: p, vs: r.id === ui.region ? ui.vs : null, dest: null, destName: null });
+                else if (clickMode === "b") {
+                  if (r.id !== ui.region) setNotice("Comparisons use one region's data; pick a spot in the same region.");
+                  else update({ vs: p });
+                }
+                setClickMode("inspect");
+              }}
+              onRegionClick={(id) => selectRegion(id)}
+              onMoveEnd={(c) => (viewCenter.current = c)}
+              flyTo={flyTo ?? (region && !ui.at ? { center: region.center, bounds: bboxBounds(region.bbox), key: 0 } : null)}
+            />
+            {status === "loading" && (
+              <p role="status" className="absolute left-3 top-3 rounded-md bg-surface/95 px-3 py-1.5 text-sm shadow">
+                {region ? `Loading ${region.city} data…` : "Loading OpenStreetMap data…"}
+              </p>
+            )}
+            {status === "error" && (
+              <p role="alert" className="absolute left-3 top-3 rounded-md bg-fails-soft px-3 py-1.5 text-sm text-fails shadow">
+                Some layers failed to load. Reload to retry.
+              </p>
+            )}
+            {ui.tour !== null && <TourCard step={ui.tour} ctx={{ region, analysis: analysisA }} onStep={goToStep} onExit={() => update({ tour: null })} />}
+            {clickMode !== "inspect" && (
+              <p role="status" className="absolute inset-x-0 top-3 mx-auto w-fit rounded-md bg-ink px-3 py-1.5 text-sm text-white shadow">
+                Click the map to place {clickMode === "a" ? "the area" : "the comparison area"} · Esc to cancel
+              </p>
+            )}
+          </div>
+        }
+      />
       <EscapeHandler active={clickMode !== "inspect"} onEscape={() => setClickMode("inspect")} />
-    </div>
+    </>
   );
 }
 
@@ -559,7 +569,7 @@ function LayerSection({
               const on = enabled.has(l.key);
               const legend = l.key === "paths" ? pathLegend(ui.pathColor) : LEGENDS[l.key];
               return (
-                <div key={l.key} className="rounded-md border border-rule bg-surface px-3 py-2">
+                <div key={l.key} className="border-t border-rule py-2.5 first-of-type:border-t-0">
                   <label className="flex cursor-pointer items-start gap-2 text-sm">
                     <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#0b4f57]" checked={on} onChange={() => toggle(l.key)} />
                     <span>

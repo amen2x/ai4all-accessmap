@@ -5,6 +5,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import type { ExpressionSpecification, FilterSpecification, GeoJSONSource, LayerSpecification, Map as MlMap, MapMouseEvent } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
 
+import { useSheetInset } from "@/components/app-shell";
 import { createBaseMap } from "@/lib/basemap";
 import { DEFAULT_CRITERIA } from "@/lib/criteria";
 import {
@@ -186,6 +187,11 @@ export function ExploreMap(props: ExploreMapProps) {
   const latest = useRef(props);
   const geo = useRef<Record<string, GeoJSON.FeatureCollection>>({});
   const [ready, setReady] = useState(false);
+  const sheetInset = useSheetInset();
+  useEffect(() => {
+    // Keep the camera's focus above the mobile bottom sheet.
+    mapRef.current?.setPadding({ top: 0, left: 0, right: 0, bottom: Math.min(sheetInset, (mapRef.current?.getContainer().clientHeight ?? 0) * 0.7) });
+  }, [ready, sheetInset]);
   const [basemapFailed, setBasemapFailed] = useState(false);
 
   useEffect(() => {
@@ -215,6 +221,8 @@ export function ExploreMap(props: ExploreMapProps) {
       }
       handle = map;
       mapRef.current = map;
+      // Development-only handle for browser-automation checks of the camera.
+      if (process.env.NODE_ENV !== "production") (window as unknown as { __amMap?: MlMap }).__amMap = map;
       map.on("click", (e: MapMouseEvent) => {
         const cur = latest.current;
         if (cur.clickMode === "place") {

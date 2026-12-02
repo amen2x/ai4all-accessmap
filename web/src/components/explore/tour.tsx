@@ -165,7 +165,7 @@ export function TourCard({
   return (
     <section
       aria-label="Guided tour"
-      className="absolute inset-x-2 bottom-2 z-20 rounded-xl border border-ink/10 bg-surface/97 p-4 shadow-[0_12px_40px_-12px_rgba(20,32,28,0.45)] backdrop-blur sm:inset-x-auto sm:bottom-8 sm:left-4 sm:w-[25rem]"
+      className="absolute inset-x-2 top-2 z-20 max-h-[34%] overflow-y-auto rounded-xl border border-ink/10 bg-surface/97 p-4 shadow-[0_12px_40px_-12px_rgba(20,32,28,0.45)] backdrop-blur lg:inset-x-auto lg:top-auto lg:bottom-8 lg:left-4 lg:max-h-none lg:w-[25rem]"
     >
       <div className="flex items-center gap-2 text-xs text-ink-3">
         <span className="font-bold tracking-wide text-brand uppercase">Tour</span>
