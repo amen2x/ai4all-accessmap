@@ -6,7 +6,8 @@ import { buildGeoJson } from "@/components/explorer/segment-map";
 import type { LoadedLayers } from "@/components/explore/explore-map";
 import { decodeSegments, loadJson, type SegmentsFile, type SegmentStore } from "@/lib/data";
 import { loadLayer } from "@/lib/layers";
-import { fetchLive, toLiveLayers } from "@/lib/osm-live";
+import { MAX_TILES, MAX_TILES_IN_VIEW, MIN_VIEW_ZOOM, mergeParsed, TileLoader, tilesForBounds, type TileId, type TileState } from "@/lib/live-tiles";
+import { toLiveLayers, type Parsed } from "@/lib/osm-live";
 import { layerUrl, type RegionMeta } from "@/lib/regions";
 
 export const DATA_FILES = ["osm_paths", "osm_points", "ps_labels", "ps_streets", "ramps", "sidewalks", "coverage", "survey_targets", "disagreements", "evidence", "weak_links"] as const;
@@ -77,23 +78,60 @@ export function useRegionData(region: RegionMeta | null, wanted: readonly string
   return { layers: current ? data.layers : {}, status: current ? data.status : region ? "loading" : ("idle" as LoadStatus), pmr, pmrGeoJson: needPmr ? (pmrGeoJson ?? null) : null };
 }
 
-export type LiveState = { key: string | null; layers: LoadedLayers; status: LoadStatus; message?: string };
-const LIVE_IDLE: LiveState = { key: null, layers: {}, status: "idle" };
+export interface LiveTilesState {
+  layers: LoadedLayers;
+  /** loading: a tile in view is being fetched; ready: at least one tile in view is loaded */
+  status: LoadStatus;
+  /** the view is zoomed in far enough and small enough to load */
+  canLoad: boolean;
+  /** every tile in `needed` is loaded */
+  covers: (tiles: TileId[]) => boolean;
+  budgetLeft: number;
+  retry: () => void;
+  /** tiles in view (or requested) that are loaded, out of how many */
+  progress: { ready: number; total: number };
+}
 
-/** OpenStreetMap around one point, fetched from Overpass only after the person asks for it. */
-export function useLiveData(center: [number, number] | null): LiveState {
-  const [state, setState] = useState<LiveState>(LIVE_IDLE);
-  const lon = center?.[0];
-  const lat = center?.[1];
+/**
+ * OpenStreetMap details outside the curated areas, tile by tile (lib/live-tiles): tiles in
+ * view load automatically when `auto` is on; `force` tiles (explicitly requested, e.g. around
+ * a place) always load. Disabled entirely while the view is inside a curated area.
+ */
+export function useLiveTiles(opts: { active: boolean; auto: boolean; bounds: [number, number, number, number] | null; zoom: number; force: TileId[] }): LiveTilesState {
+  // A snapshot of tile states is what renders read; the loader itself lives outside rendering.
+  const [snap, setSnap] = useState<ReadonlyMap<TileId, TileState>>(() => new Map());
+  const [L] = useState(() => {
+    const l: TileLoader = new TileLoader(() => setSnap(new Map(l.tiles)));
+    return l;
+  });
+  const inView = useMemo(() => (opts.bounds ? tilesForBounds(opts.bounds) : []), [opts.bounds]);
+  const canLoad = opts.active && opts.zoom >= MIN_VIEW_ZOOM && inView.length > 0 && inView.length <= MAX_TILES_IN_VIEW;
+  const forceKey = opts.force.join(";");
   useEffect(() => {
-    if (lon === undefined || lat === undefined) return;
-    const key = `${lon},${lat}`;
-    const ctrl = new AbortController();
-    queueMicrotask(() => !ctrl.signal.aborted && setState({ key, layers: {}, status: "loading" }));
-    fetchLive(lon, lat, ctrl.signal)
-      .then((parsed) => !ctrl.signal.aborted && setState({ key, layers: toLiveLayers(parsed), status: "ready" }))
-      .catch((e: Error) => !ctrl.signal.aborted && setState({ key, layers: {}, status: "error", message: e.message }));
-    return () => ctrl.abort();
-  }, [lon, lat]);
-  return center ? state : LIVE_IDLE;
+    if (!opts.active) return;
+    const want = [...(forceKey ? forceKey.split(";") : []), ...(opts.auto && canLoad ? inView : [])];
+    L.retain(want);
+    L.request(want);
+  }, [L, opts.active, opts.auto, canLoad, inView, forceKey]);
+
+  const ready = [...snap.entries()].filter(([, t]) => t.status === "ready");
+  const readyKey = ready.map(([id]) => id).join(",");
+  const layers = useMemo(() => {
+    if (!ready.length) return {} as LoadedLayers;
+    return toLiveLayers(mergeParsed(ready.map(([, t]) => (t as { data: Parsed }).data))) as LoadedLayers;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recomputed when the set of loaded tiles changes
+  }, [readyKey]);
+  const visible = [...inView, ...(forceKey ? forceKey.split(";") : [])];
+  const loading = visible.some((id) => snap.get(id)?.status === "loading");
+  const failed = visible.some((id) => snap.get(id)?.status === "error");
+  const status: LoadStatus = !opts.active ? "idle" : loading ? "loading" : visible.some((id) => snap.get(id)?.status === "ready") ? "ready" : failed ? "error" : "idle";
+  return {
+    layers: opts.active ? layers : {},
+    status,
+    canLoad,
+    covers: (tiles) => tiles.length > 0 && tiles.every((id) => snap.get(id)?.status === "ready"),
+    budgetLeft: MAX_TILES - snap.size,
+    progress: { ready: new Set(visible.filter((id) => snap.get(id)?.status === "ready")).size, total: new Set(visible).size },
+    retry: () => L.retryFailed(),
+  };
 }

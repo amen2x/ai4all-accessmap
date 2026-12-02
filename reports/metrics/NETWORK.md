@@ -18,6 +18,7 @@ raised kerb or a blocking barrier (what the `step_free` journey profile cannot u
 |---|---|---|---|---|---|---|---|
 | amsterdam-centrum | 67 | 96.3% | 3.2 km | 1007 (946 / 61) | 2.1 km | 71 (43) | 555 m |
 | amsterdam-osdorp | 2 | 99.9% | 89 m | 468 (446 / 22) | 2.2 km | 1 (1) | 89 m |
+| columbus-downtown | 9 | 99.4% | 1.1 km | 1052 (989 / 63) | 898 m | 11 (7) | 501 m |
 | nyc-lower-east-side | 13 | 99.9% | 100 m | 513 (503 / 10) | 1.8 km | 13 (10) | 37 m |
 | seattle-capitol-hill | 35 | 98.2% | 4.4 km | 1572 (1530 / 42) | 1.6 km | 36 (25) | 266 m |
 | washington-dc-downtown | 17 | 99.8% | 548 m | 1588 (1566 / 22) | 563 m | 24 (13) | 223 m |
@@ -28,6 +29,7 @@ Full graph (all walkable ways, after the builder's largest-component filter):
 |---|---|---|---|---|
 | amsterdam-centrum | 1 | 804 | 41 | 723 |
 | amsterdam-osdorp | 1 | 460 | 22 | 418 |
+| columbus-downtown | 1 | 998 | 62 | 823 |
 | nyc-lower-east-side | 1 | 444 | 12 | 385 |
 | seattle-capitol-hill | 1 | 1327 | 28 | 1087 |
 | washington-dc-downtown | 1 | 1485 | 21 | 1244 |
@@ -47,6 +49,14 @@ Full graph (all walkable ways, after the builder's largest-component filter):
 - Critical link: edge 1923 (path) cuts off 1.2 km at 52.36416, 4.79339.
 - Critical link: edge 1821 (street_unknown, Osdorperweg) cuts off 1.2 km at 52.36286, 4.78658.
 - Fix: steps (edge 511) would join 89 m to the largest component.
+
+**columbus-downtown**
+- Critical link: edge 5966 (path, Interstate 670 Bikeway) cuts off 898 m at 39.97227, -82.98817.
+- Critical link: edge 3911 (street_unknown) cuts off 809 m at 39.96704, -82.98879.
+- Critical link: edge 3882 (street_sidewalk, East Main Street) cuts off 779 m at 39.95734, -82.98909.
+- Fix: steps (edge 4895) would join 501 m to the largest component.
+- Fix: steps (edge 3136) would join 322 m to the largest component.
+- Fix: steps (edge 3142) would join 322 m to the largest component.
 
 **nyc-lower-east-side**
 - Critical link: edge 1830 (footway, Manhattan Bridge) cuts off 1.8 km at 40.71508, -73.99536.
@@ -94,11 +104,12 @@ single-threaded wall-clock in CPython on the build machine and vary with machine
 
 | Region | Pairs | Median time | Max time | Front size median (min-max) | Settled labels (median) |
 |---|---|---|---|---|---|
-| amsterdam-centrum | 20 | 73 ms | 170 ms | 8 (8-16) | 11,941 |
-| amsterdam-osdorp | 20 | 193 ms | 567 ms | 12 (3-22) | 10,493 |
-| nyc-lower-east-side | 20 | 272 ms | 701 ms | 10 (7-17) | 8,913 |
-| seattle-capitol-hill | 20 | 588 ms | 1377 ms | 11 (3-16) | 19,100 |
-| washington-dc-downtown | 20 | 220 ms | 1018 ms | 8 (1-16) | 7,111 |
+| amsterdam-centrum | 20 | 47 ms | 108 ms | 8 (8-16) | 11,941 |
+| amsterdam-osdorp | 20 | 172 ms | 369 ms | 12 (3-22) | 10,493 |
+| columbus-downtown | 20 | 143 ms | 337 ms | 11 (8-16) | 9,105 |
+| nyc-lower-east-side | 20 | 132 ms | 368 ms | 10 (7-17) | 8,913 |
+| seattle-capitol-hill | 20 | 294 ms | 1036 ms | 11 (3-16) | 19,100 |
+| washington-dc-downtown | 20 | 121 ms | 528 ms | 8 (1-16) | 7,111 |
 
 Capped vs uncapped front (same length bound) on the first pairs of each region; pairs whose
 uncapped search settled more than 60,000 labels were not compared:
@@ -107,6 +118,7 @@ uncapped search settled more than 60,000 labels were not compared:
 |---|---|---|---|---|---|
 | amsterdam-centrum | 4 | 1 | [47, 30, 46, 13] | [0.17, 0.433, 0.174, 0.615] | [0.8, 0.867, 1.0, 1.0] |
 | amsterdam-osdorp | 4 | 1 | [37, 97, 8, 30] | [0.216, 0.082, 1.0, 0.267] | [0.667, 0.667, 1.0, 0.533] |
+| columbus-downtown | 5 | 0 | [14, 15, 10, 45, 48] | [0.571, 0.533, 0.8, 0.356, 0.167] | [1.0, 1.0, 1.0, 1.0, 1.0] |
 | nyc-lower-east-side | 4 | 1 | [161, 70, 20, 38] | [0.062, 0.157, 0.45, 0.211] | [0.714, 0.647, 1.0, 0.8] |
 | seattle-capitol-hill | 2 | 3 | [14, 44] | [0.786, 0.227] | [1.0, 0.909] |
 | washington-dc-downtown | 5 | 0 | [33, 3, 3, 19, 21] | [0.394, 1.0, 1.0, 0.474, 0.381] | [1.0, 1.0, 1.0, 0.818, 1.0] |
@@ -122,16 +134,18 @@ bound (every profile's edge cost is at least the edge length). Settled = valid h
 
 | Region | Profile | Pairs | Max cost difference | Settled ratio median (p90) | Time ratio |
 |---|---|---|---|---|---|
-| amsterdam-centrum | shortest | 50 | 0.00e+00 | 0.254 (0.503) | 0.563 |
-| amsterdam-centrum | step_free | 42 | 0.00e+00 | 0.333 (0.534) | 0.687 |
-| amsterdam-osdorp | shortest | 50 | 0.00e+00 | 0.224 (0.41) | 0.503 |
-| amsterdam-osdorp | step_free | 49 | 0.00e+00 | 0.282 (0.463) | 0.489 |
-| nyc-lower-east-side | shortest | 50 | 0.00e+00 | 0.224 (0.37) | 0.491 |
-| nyc-lower-east-side | step_free | 49 | 0.00e+00 | 0.308 (0.44) | 0.515 |
-| seattle-capitol-hill | shortest | 50 | 0.00e+00 | 0.158 (0.307) | 0.498 |
-| seattle-capitol-hill | step_free | 46 | 0.00e+00 | 0.231 (0.347) | 0.54 |
-| washington-dc-downtown | shortest | 50 | 0.00e+00 | 0.168 (0.255) | 0.476 |
-| washington-dc-downtown | step_free | 50 | 0.00e+00 | 0.171 (0.267) | 0.404 |
+| amsterdam-centrum | shortest | 50 | 0.00e+00 | 0.254 (0.503) | 0.59 |
+| amsterdam-centrum | step_free | 42 | 0.00e+00 | 0.333 (0.534) | 0.695 |
+| amsterdam-osdorp | shortest | 50 | 0.00e+00 | 0.224 (0.41) | 0.505 |
+| amsterdam-osdorp | step_free | 49 | 0.00e+00 | 0.282 (0.463) | 0.495 |
+| columbus-downtown | shortest | 50 | 0.00e+00 | 0.238 (0.365) | 0.527 |
+| columbus-downtown | step_free | 50 | 0.00e+00 | 0.268 (0.405) | 0.481 |
+| nyc-lower-east-side | shortest | 50 | 0.00e+00 | 0.224 (0.37) | 0.471 |
+| nyc-lower-east-side | step_free | 49 | 0.00e+00 | 0.308 (0.44) | 0.517 |
+| seattle-capitol-hill | shortest | 50 | 0.00e+00 | 0.158 (0.307) | 0.503 |
+| seattle-capitol-hill | step_free | 46 | 0.00e+00 | 0.231 (0.347) | 0.549 |
+| washington-dc-downtown | shortest | 50 | 0.00e+00 | 0.168 (0.255) | 0.495 |
+| washington-dc-downtown | step_free | 50 | 0.00e+00 | 0.171 (0.267) | 0.394 |
 
 A settled ratio of 0.3 means A* settled 30% of the nodes Dijkstra settled. The heuristic
 only knows straight-line distance, so it helps most for `shortest` and less for profiles

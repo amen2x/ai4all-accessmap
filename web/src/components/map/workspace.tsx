@@ -10,7 +10,7 @@ import { LogoMark } from "@/components/logo";
 import { analyzeArea, distanceM, type NearbyItem, type RegionLayers } from "@/lib/analysis";
 import { TRIP_PRESETS } from "@/lib/destinations";
 import { LAYERS, type LayerKey } from "@/lib/explore-layers";
-import { LIVE_RADIUS_M } from "@/lib/osm-live";
+import { tilesForCircle } from "@/lib/live-tiles";
 import { DEFAULT_PREFS, describePrefs, loadPrefs, savePrefs, type MobilityPrefs } from "@/lib/preferences";
 import { bboxBounds, loadRegionsIndex, regionContaining, type RegionMeta, type RegionsIndex } from "@/lib/regions";
 import { planTripAsync, warmTrips } from "@/lib/trip-client";
@@ -28,7 +28,7 @@ import { PlaceCard, type PlaceView } from "./place-card";
 import { PlaceSearch, type PlaceHit } from "./place-search";
 import { PrefsDialog } from "./prefs-dialog";
 import { BottomSheet, useIsDesktop } from "./sheet";
-import { useLiveData, useRegionData } from "./use-map-data";
+import { useLiveTiles, useRegionData } from "./use-map-data";
 
 /**
  * AccessMap's single map workspace: search, places, directions, map details and feature
@@ -38,6 +38,7 @@ import { useLiveData, useRegionData } from "./use-map-data";
 
 const HOME_VIEW = { center: [-122.3205, 47.6155] as [number, number], zoom: 14.6 };
 const CAM_KEY = "accessmap:camera:v1";
+const AUTO_LIVE_KEY = "accessmap:autolive:v1";
 const PANEL_W = 408;
 
 type Fly = { center: [number, number]; zoom?: number; bounds?: [[number, number], [number, number]]; key: number };
@@ -124,6 +125,21 @@ function WorkspaceReady({ index }: { index: RegionsIndex }) {
   const [catCenter, setCatCenter] = useState<[number, number] | null>(null);
   const [ctxMenu, setCtxMenu] = useState<{ p: [number, number]; at: { x: number; y: number } } | null>(null);
   const [sheetInset, setSheetInset] = useState(0);
+  const [bounds, setBounds] = useState<[number, number, number, number] | null>(null);
+  const [autoLive, setAutoLiveState] = useState(true);
+  useEffect(() => {
+    queueMicrotask(() => {
+      try {
+        if (window.localStorage.getItem(AUTO_LIVE_KEY) === "0") setAutoLiveState(false);
+      } catch {}
+    });
+  }, []);
+  const setAutoLive = (on: boolean) => {
+    setAutoLiveState(on);
+    try {
+      window.localStorage.setItem(AUTO_LIVE_KEY, on ? "1" : "0");
+    } catch {}
+  };
   const mapRef = useRef<MlMap | null>(null);
 
   // Initial camera: the link's camera, else what the link is about, else where the visitor last was.
@@ -169,8 +185,11 @@ function WorkspaceReady({ index }: { index: RegionsIndex }) {
   const tripKey = s.dir && s.from && s.to ? JSON.stringify([s.from.lon, s.from.lat, s.to.lon, s.to.lat, { ...prefs, pace: null }]) : null;
   const planning = !!tripKey && (trip.status === "idle" || trip.status === "loading" || (trip.status === "ready" && trip.key !== tripKey));
   const regionData = useRegionData(region, wanted, enabled.has("pmr"), planning);
-  const liveCenter = !region ? s.live : null;
-  const live = useLiveData(liveCenter);
+  // Outside the curated areas: OpenStreetMap tiles, loaded as people explore (lib/live-tiles),
+  // plus the tiles around a place when someone explicitly asks for them.
+  const liveForce = useMemo(() => (s.live ? tilesForCircle(s.live[0], s.live[1], 500) : []), [s.live]);
+  const live = useLiveTiles({ active: !region, auto: autoLive, bounds, zoom: viewZ, force: liveForce });
+  const hasLive = !region && Object.keys(live.layers).length > 0;
   const layers = region ? regionData.layers : live.layers;
   const status = region ? regionData.status : live.status;
 
@@ -187,7 +206,7 @@ function WorkspaceReady({ index }: { index: RegionsIndex }) {
   }, [s.sel, linkHadCamera, status, layers]);
 
   const placeRegion = s.place ? regionContaining(index, s.place.lon, s.place.lat) : null;
-  const placeInLive = !!(s.place && liveCenter && distanceM(liveCenter[0], liveCenter[1], s.place.lon, s.place.lat) <= LIVE_RADIUS_M);
+  const placeInLive = !!(s.place && !placeRegion && live.covers(tilesForCircle(s.place.lon, s.place.lat, Math.min(radius, 500))));
   const analysis = useMemo(() => {
     if (!s.place || status !== "ready") return null;
     if (placeRegion ? placeRegion.id !== region?.id : !placeInLive) return null;
@@ -340,7 +359,7 @@ function WorkspaceReady({ index }: { index: RegionsIndex }) {
   };
   const toggleLayer = (k: LayerKey) => update({ layers: enabled.has(k) ? s.layers.filter((x) => x !== k) : [...s.layers, k] });
   const available = (k: LayerKey) => {
-    if (!region) return liveCenter ? ["paths", "crossings", "kerbs", "barriers", "places"].includes(k) : false;
+    if (!region) return hasLive ? ["paths", "crossings", "kerbs", "barriers", "places"].includes(k) : false;
     const file = LAYERS.find((l) => l.key === k)!.file;
     return file === "pmr" ? region.sources.includes("pmr") : region.files.includes(file);
   };
@@ -418,7 +437,7 @@ function WorkspaceReady({ index }: { index: RegionsIndex }) {
         status={status}
         radius={radius}
         onRadius={setRadius}
-        live={{ active: placeInLive, status: live.status, message: live.message }}
+        live={{ active: placeInLive || (!!s.live && !!s.place && distanceM(s.live[0], s.live[1], s.place.lon, s.place.lat) < 50), status: live.status, onRetry: live.retry }}
         onLoadLive={() => update({ live: [s.place!.lon, s.place!.lat] })}
         onDirections={() => openDirections(s.place)}
         onShare={share}
@@ -538,6 +557,8 @@ function WorkspaceReady({ index }: { index: RegionsIndex }) {
               if (r) setFlyTo({ center: r.center, bounds: bboxBounds(r.bbox), key: Date.now() });
             }}
             onMoveEnd={(c, z) => {
+              const b = mapRef.current?.getBounds();
+              if (b) setBounds([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
               setCam({ center: c, zoom: z });
               update({ cam: { lon: c[0], lat: c[1], zoom: z } });
               try {
@@ -560,7 +581,7 @@ function WorkspaceReady({ index }: { index: RegionsIndex }) {
       </SheetInsetProvider>
 
       {/* Coverage chip: says what kind of data the map is showing here. */}
-      <CoverageChip region={camRegion} zoom={viewZ} loading={status === "loading"} live={!!liveCenter} className={desktop ? "top-3 left-1/2 -translate-x-1/2" : "top-[6.9rem] left-1/2 -translate-x-1/2"} desktopOffset={desktop && (!!body || s.dir) ? PANEL_W / 2 : 0} />
+      <CoverageChip region={camRegion} zoom={viewZ} loading={status === "loading"} live={hasLive || live.status === "loading"} liveReady={live.canLoad && autoLive} autoLive={autoLive} progress={live.progress} className={desktop ? "top-3 left-1/2 -translate-x-1/2" : "top-[6.9rem] left-1/2 -translate-x-1/2"} desktopOffset={desktop && (!!body || s.dir) ? PANEL_W / 2 : 0} />
 
       {pickMode && (
         <p role="status" className="absolute top-3 left-1/2 z-30 -translate-x-1/2 rounded-full bg-ink px-4 py-2 text-sm font-bold text-white shadow-lg" style={desktop ? { marginLeft: PANEL_W / 2 } : { top: "6.9rem" }}>
@@ -613,7 +634,18 @@ function WorkspaceReady({ index }: { index: RegionsIndex }) {
         style={desktop ? { left: body || s.dir ? PANEL_W + 36 : 12, bottom: 28 } : { left: 12, bottom: Math.max(sheetInset, 0) + 12, display: sheetInset > window.innerHeight * 0.6 ? "none" : undefined }}
       >
         {desktop && keyLayers.length > 0 && <MapKey keys={keyLayers} className="w-60" />}
-        {(region || liveCenter) && <LayersMenu enabled={enabled} available={available} onToggle={toggleLayer} onReset={() => update({ layers: [...DEFAULT_LAYERS] })} open={layersOpen} onOpenChange={setLayersOpen} />}
+        {(region || hasLive || viewZ >= 13) && (
+          <LayersMenu
+            enabled={enabled}
+            available={available}
+            onToggle={toggleLayer}
+            onReset={() => update({ layers: [...DEFAULT_LAYERS] })}
+            open={layersOpen}
+            onOpenChange={setLayersOpen}
+            autoLive={autoLive}
+            onAutoLive={setAutoLive}
+          />
+        )}
       </div>
 
       {ctxMenu && (
@@ -671,11 +703,32 @@ function MapButton({ label, onClick, children }: { label: string; onClick: () =>
   );
 }
 
-function CoverageChip({ region, zoom, loading, live, className, desktopOffset }: { region: RegionMeta | null; zoom: number; loading: boolean; live: boolean; className: string; desktopOffset: number }) {
+function CoverageChip({
+  region,
+  zoom,
+  loading,
+  live,
+  liveReady,
+  autoLive,
+  progress,
+  className,
+  desktopOffset,
+}: {
+  progress: { ready: number; total: number };
+  region: RegionMeta | null;
+  zoom: number;
+  loading: boolean;
+  live: boolean;
+  liveReady: boolean;
+  autoLive: boolean;
+  className: string;
+  desktopOffset: number;
+}) {
   let text: string | null = null;
   if (region) text = loading ? `Loading ${region.city} details…` : `${region.city} · ${region.name}`;
-  else if (live) text = loading ? "Loading OpenStreetMap details…" : "OpenStreetMap details only";
-  else if (zoom >= 13) text = "No detailed data here yet · search a place for OpenStreetMap details";
+  else if (loading) text = progress.total > 1 ? `Loading OpenStreetMap details · ${progress.ready} of ${progress.total} areas` : "Loading OpenStreetMap details…";
+  else if (live && liveReady) text = "OpenStreetMap details · not cross-checked here";
+  else if (zoom >= 13) text = autoLive ? "Zoom in to see OpenStreetMap details" : "No detailed data here · details loading is off";
   if (!text) return null;
   return (
     <p

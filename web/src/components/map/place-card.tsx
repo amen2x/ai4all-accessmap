@@ -2,7 +2,6 @@
 
 import { AreaReport } from "@/components/explore/area-report";
 import type { AreaAnalysis, NearbyItem } from "@/lib/analysis";
-import { LIVE_RADIUS_M } from "@/lib/osm-live";
 import type { RegionMeta, RegionsIndex } from "@/lib/regions";
 
 import { AccessTag, type Access } from "./category";
@@ -18,7 +17,7 @@ export interface PlaceView {
 }
 
 const fmtM = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`);
-const SOURCE_SHORT: Record<string, string> = { osm: "OpenStreetMap", project_sidewalk: "volunteer audits", sdot: "city records", dcgis: "city records", pmr: "municipal survey" };
+const SOURCE_SHORT: Record<string, string> = { osm: "OpenStreetMap", project_sidewalk: "volunteer audits", sdot: "city records", dcgis: "city records", nycdot: "city records", columbusgis: "city records", pmr: "municipal survey" };
 
 export function PlaceCard({
   place,
@@ -45,7 +44,7 @@ export function PlaceCard({
   status: LoadStatus;
   radius: number;
   onRadius: (r: number) => void;
-  live: { active: boolean; status: LoadStatus; message?: string };
+  live: { active: boolean; status: LoadStatus; onRetry?: () => void };
   onLoadLive: () => void;
   onDirections: () => void;
   onShare: () => void;
@@ -100,11 +99,18 @@ export function PlaceCard({
           {!live.active && (
             <button type="button" onClick={onLoadLive} className="flex items-center gap-2 rounded-full bg-ink px-4 py-2 text-sm font-bold text-white hover:bg-brand-strong">
               <IGlobe className="h-[18px] w-[18px]" />
-              Show OpenStreetMap details ({LIVE_RADIUS_M} m)
+              Show OpenStreetMap details around here
             </button>
           )}
           {live.active && live.status === "loading" && <p role="status">Asking OpenStreetMap… this can take up to a minute when its servers are busy.</p>}
-          {live.active && live.status === "error" && <p className="text-fails">OpenStreetMap did not respond ({live.message}). Try again in a moment.</p>}
+          {live.status === "error" && (
+            <p className="text-fails">
+              OpenStreetMap did not respond.{" "}
+              <button type="button" className="font-bold underline" onClick={live.onRetry}>
+                Try again
+              </button>
+            </p>
+          )}
           {live.active && live.status === "ready" && <p className="text-xs">Only OpenStreetMap is available here: nothing to cross-check it against. © OpenStreetMap contributors (ODbL)</p>}
         </div>
       )}

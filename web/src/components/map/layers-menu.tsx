@@ -87,8 +87,12 @@ export function LayersMenu({
   onReset,
   open,
   onOpenChange,
+  autoLive,
+  onAutoLive,
   className = "",
 }: {
+  autoLive: boolean;
+  onAutoLive: (on: boolean) => void;
   enabled: Set<LayerKey>;
   available: (k: LayerKey) => boolean;
   onToggle: (k: LayerKey) => void;
@@ -162,6 +166,13 @@ export function LayersMenu({
               </fieldset>
             );
           })}
+          <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-lg border-t border-rule px-1 pt-3">
+            <input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-[#0b4f57]" checked={autoLive} onChange={(e) => onAutoLive(e.target.checked)} />
+            <span>
+              <span className="block text-sm font-bold">Load OpenStreetMap details as I explore</span>
+              <span className="block text-xs text-ink-3">Outside the detailed areas, when zoomed in. Uses the volunteer-run Overpass service sparingly.</span>
+            </span>
+          </label>
           <p className="mt-3 text-xs text-ink-3">Sources and licences are listed under each feature you select.</p>
         </div>
       )}

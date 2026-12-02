@@ -42,6 +42,7 @@ const PS_TYPE_TEXT: Record<string, string> = {
 };
 const CONDITION_TEXT: Record<string, string> = {
   excellent: "Excellent",
+  very_good: "Very good",
   good: "Good",
   fair: "Fair",
   poor: "Poor",
@@ -199,7 +200,7 @@ function describe(layer: LayerKey, p: Props): { title: string; rows: Row[] } {
       };
     }
     case "evidence": {
-      const NAME: Record<string, string> = { osm: "OpenStreetMap", sdot: "Seattle city record", dcgis: "DC city record", nycdot: "NYC DOT survey", ps: "Project Sidewalk", project_sidewalk: "Project Sidewalk", crowd: "Project Sidewalk", city: "City record" };
+      const NAME: Record<string, string> = { osm: "OpenStreetMap", sdot: "Seattle city record", dcgis: "DC city record", nycdot: "NYC DOT survey", columbusgis: "Columbus city record", ps: "Project Sidewalk", project_sidewalk: "Project Sidewalk", crowd: "Project Sidewalk", city: "City record" };
       const claims = typeof p.sources === "string" && p.sources
         ? (p.sources as string).split(";").map((part) => {
             const [who, rest] = part.split("=");
@@ -442,7 +443,7 @@ export function verdict(layer: LayerKey, p: Props | undefined): { tone: Tone; te
       return { tone: "good", text: "Curb ramp recorded by the city" };
     case "sidewalks":
       if (["poor", "very_poor"].includes(p.condition as string)) return { tone: "bad", text: "Sidewalk in poor condition", sub: "City record." };
-      if (["good", "excellent"].includes(p.condition as string)) return { tone: "good", text: "Sidewalk in good condition", sub: "City record." };
+      if (["good", "very_good", "excellent"].includes(p.condition as string)) return { tone: "good", text: "Sidewalk in good condition", sub: "City record." };
       return p.condition ? { tone: "info", text: `Condition: ${CONDITION_TEXT[p.condition as string] ?? String(p.condition)}` } : { tone: "unknown", text: "Condition not assessed" };
     case "ps": {
       const t = p.label_type as string;

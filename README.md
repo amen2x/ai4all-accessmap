@@ -53,6 +53,10 @@ Small areas where independent sources overlap, so they can be checked against ea
 | Seattle: Capitol Hill & First Hill | OpenStreetMap · Project Sidewalk · SDOT curb-ramp and sidewalk inventory |
 | Washington, DC: Downtown & Shaw | OpenStreetMap · Project Sidewalk · DC GIS ADA curb-ramp inventory |
 | New York: Lower East Side & Chinatown | OpenStreetMap · NYC DOT pedestrian ramp survey (measured slopes, widths, curb lips) |
+| Columbus: Downtown & Scioto Mile | OpenStreetMap · Project Sidewalk · City of Columbus sidewalk inventory (CC0; sidewalks, not curb ramps) |
+
+Outside these areas, OpenStreetMap details load as you explore at street zoom (Overpass,
+one tile at a time, cached on the device for 7 days; can be switched off in Map details).
 
 Adding a region means adding an entry to `accessmap/regions.py` and running
 `python -m pipeline.build_regions`.

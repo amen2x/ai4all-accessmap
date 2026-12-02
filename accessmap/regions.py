@@ -94,6 +94,16 @@ REGIONS: tuple[Region, ...] = (
         project_sidewalk="dc",
         notes="Central grid. City ADA curb-ramp inventory (DC GIS).",
     ),
+    Region(
+        id="columbus-downtown",
+        name="Downtown & Scioto Mile",
+        city="Columbus",
+        country="US",
+        bbox=(-83.0090, 39.9535, -82.9880, 39.9730),
+        sources=("osm", "columbusgis", "project_sidewalk"),
+        project_sidewalk="columbus",
+        notes="Downtown grid, riverfront and Scioto bridges, brick sidewalks. City sidewalk inventory (Columbus GIS); no public curb-ramp inventory.",
+    ),
 )
 
 BY_ID = {r.id: r for r in REGIONS}

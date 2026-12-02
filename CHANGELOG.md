@@ -4,6 +4,17 @@ All notable changes to AccessMap. Dates are 2026.
 
 ## [2.1.0-dev] — unreleased (branch `feature/accessmap-v2`) — map-first, multi-source product
 
+### Refinement milestone 2 (2026-12-02): coverage
+- Sixth detailed area: Columbus, Downtown & Scioto Mile, cross-checked against Project
+  Sidewalk and the City of Columbus sidewalk inventory (CC0; new adapter, tests, report in
+  `reports/metrics/REGION_COLUMBUS-DOWNTOWN.md`). Two example trips.
+- OpenStreetMap details now load automatically outside the detailed areas at street zoom
+  (`lib/live-tiles.ts`): zoom-15 tiles, one Overpass request at a time at least 3 s apart, at
+  most 60 per session, each tile once, cached on the device for 7 days (IndexedDB,
+  `lib/tile-cache.ts`); progress shown; can be switched off in Map details. Measured: dense
+  central-Paris tiles take the public Overpass server about 35–45 s each, so the cache and
+  incremental display matter.
+
 ### Refinement milestone 1 (2026-12-02): calmer map, nearby search, better alternatives
 - Map hierarchy: below zoom 15, documented problems (raised curbs, stairs without a ramp,
   barriers mapped as impassable) are clustered with counts (`lib/issues.ts`, MapLibre

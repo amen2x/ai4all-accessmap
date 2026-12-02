@@ -23,6 +23,7 @@ const REGION_LABEL: Record<string, string> = {
   "seattle-capitol-hill": "Seattle",
   "nyc-lower-east-side": "New York",
   "washington-dc-downtown": "Washington, DC",
+  "columbus-downtown": "Columbus",
 };
 const pct = (x: number | undefined) => (x === undefined ? "–" : `${Math.round(x * 100)}%`);
 

@@ -20,8 +20,10 @@ actually know here?", and shows unknowns as unknown.
   simulation), `/coverage`, `/divide` (Seattle districts on the city's own records).
 - Documentation: `/methodology` ("How it works"), `/about` (credits), research archive (v1
   pages `/amsterdam`, `/check`, `/addresses`, `/research`).
-- Regions: Amsterdam ×2, Seattle, Washington DC, New York; outside them, OpenStreetMap is
-  loaded on demand around a place (explicit action only).
+- Regions: Amsterdam ×2, Seattle, Washington DC, New York, Columbus (`REGION_COLUMBUS-DOWNTOWN.md`).
+  Outside them, OpenStreetMap tiles load automatically at street zoom (`lib/live-tiles.ts`:
+  zoom-15 tiles, one request at a time, >= 3 s apart, <= 60 per session, IndexedDB cache 7 days,
+  switch in Map details). Never loosen these limits: Overpass is a shared volunteer service.
 - Path comparison never says a path is accessible, safe or recommended. "Best fit for your
   settings" means only: keeps every hard preference, judged on documented data. Every result
   shows unknowns and the disclaimer; the multi-objective front is approximate (say so).
@@ -49,7 +51,7 @@ do not let it dominate the product.
 - **External services:** be polite. Overpass/Project Sidewalk/ArcGIS via
   `accessmap.sources.net.fetch_json` (cached, sequential, backoff, generic User-Agent, no
   personal or project contact details). Nominatim only on explicit user action (no
-  autocomplete), ≤1 req/s. Live Overpass queries only on explicit user action.
+  autocomplete), ≤1 req/s. Live Overpass: only through the rate-limited tile loader (`lib/live-tiles.ts`).
 - **Licences:** one file per source per region, never merged (ODbL OSM, CC0 Project Sidewalk,
   Seattle public domain, DC CC BY 4.0, Amsterdam PMR CC BY-NC-SA 4.0). Show attribution.
   Strip pseudonymous user IDs from Project Sidewalk data.

@@ -5,6 +5,9 @@
   public domain dedication per the city's open data policy.
 * Washington, DC (DC GIS): ADA curb-ramp points with condition (incl. "Missing"
   and "Non-Compliant"), inspected 2016. CC BY 4.0 via opendata.dc.gov.
+* Columbus, OH (City of Columbus GIS, "Central Ohio Sidewalks"): sidewalk segments
+  with condition, surface and width class, plus segments recorded as missing
+  sidewalk. Digitised for MORPC by TranSystems; CC0 1.0 per the city's item page.
 
 Inventories are authoritative for *what the city recorded at assessment time*;
 assessment dates are kept and shown because conditions change.
@@ -15,6 +18,7 @@ from __future__ import annotations
 import datetime as dt
 from typing import Any
 
+from accessmap import schema as S
 from accessmap.regions import Region
 from accessmap.sources.net import fetch_json
 
@@ -23,7 +27,8 @@ SDOT_RAMPS = f"{SDOT}/Curb_Ramps_CDL/FeatureServer/0/query"
 SDOT_SIDEWALKS = f"{SDOT}/Sidewalks_CDL/FeatureServer/0/query"
 DC_RAMPS = "https://maps2.dcgis.dc.gov/dcgis/rest/services/DCGIS_DATA/Transportation_ADA_WebMercator/MapServer/3/query"
 
-CONDITIONS = ["excellent", "good", "fair", "poor", "very_poor", "non_compliant"]
+# Appended values keep the indices of earlier layer files stable.
+CONDITIONS = ["excellent", "good", "fair", "poor", "very_poor", "non_compliant", "very_good"]
 RAMP_PRESENCE = ["present", "missing"]
 _SDOT_SURFACE = {
     "PCC": "concrete",
@@ -236,6 +241,143 @@ def nyc_ramps(region: Region) -> list[dict[str, Any]]:
             }
         )
     return out
+
+
+COLUMBUS_SIDEWALKS = (
+    "https://maps2.columbus.gov/arcgis/rest/services/Schemas/RegionalLayers/MapServer/3/query"
+)
+# Coded values of the layer's domains (SI_Condition, SI_PavementSurfaceType_1, SI_Width_1);
+# a few records carry the full word instead of the code.
+_COLUMBUS_CONDITION = {
+    "E": "excellent",
+    "EXCELLENT": "excellent",
+    "VG": "very_good",
+    "VERY GOOD": "very_good",
+    "G": "good",
+    "GOOD": "good",
+    "F": "fair",
+    "FAIR": "fair",
+    "P": "poor",
+    "POOR": "poor",
+    "VP": "very_poor",
+    "VERY POOR": "very_poor",
+}
+_COLUMBUS_SURFACE = {
+    "CON": "concrete",
+    "ASP": "asphalt",
+    "CS": "chipseal",
+    "GRA": "gravel",
+    "BRI": "bricks",
+    "COB": "cobblestone",
+}
+_COLUMBUS_WIDTH = {"3": "under 4 ft", "4": "4 ft", "5": "5-7 ft", "8": "8 ft or more"}
+
+
+def _columbus_width(code: Any) -> str | None:
+    """Width class from the layer's SI_Width_1 domain (a few records hold free text in feet).
+
+    >>> _columbus_width("5"), _columbus_width("8"), _columbus_width(">10'"), _columbus_width("6'")
+    ('5-7 ft', '8 ft or more', 'over 10 ft', '6 ft')
+    >>> _columbus_width("UNK"), _columbus_width("0"), _columbus_width(None)
+    (None, None, None)
+    """
+    if _blank(code):
+        return None
+    c = str(code).strip()
+    if c in _COLUMBUS_WIDTH:
+        return _COLUMBUS_WIDTH[c]
+    over, feet = c.startswith(">"), c.lstrip(">").rstrip("'")
+    if feet.isdigit() and int(feet) > 0:
+        return f"over {feet} ft" if over else f"{feet} ft"
+    return None
+
+
+def columbus_sidewalk_record(p: dict[str, Any]) -> dict[str, Any] | None:
+    """Normalise one Columbus sidewalk-inventory segment; None unless it is an existing sidewalk.
+
+    The layer also holds crosswalk lines, worn paths and segments recorded as *missing*
+    sidewalk; only active segments with STATUS ``S`` (sidewalk) and TYPE ``Sidewalk`` are
+    kept. Width is recorded as a class, so it goes into the description and ``width_m`` stays
+    empty (ACT_WIDTH has no documented unit and contradicts the class on some records).
+
+    >>> r = columbus_sidewalk_record({"STATUS": "S", "TYPE": "Sidewalk", "CONDITION": "G",
+    ...     "SURFTYPE": "BRI", "WIDTH": "5", "ROADNAME": "E TOWN ST", "AssetID": "SW-1",
+    ...     "StatusLifeCycle": "Active", "ACT_WIDTH": None})
+    >>> r["condition"], r["surface"], r["surface_class"], r["width_m"], r["description"], r["id"]
+    ('good', 'bricks', 'paving_stones', None, 'E Town St (width 5-7 ft)', 'SW-1')
+    >>> columbus_sidewalk_record({"STATUS": "X", "TYPE": "Missing Sidewalk"}) is None
+    True
+    >>> columbus_sidewalk_record({"STATUS": "S", "TYPE": "Sidewalk", "StatusLifeCycle": "Retired"}) is None
+    True
+    """
+    if p.get("STATUS") != "S" or p.get("TYPE") != "Sidewalk":
+        return None
+    if p.get("StatusLifeCycle") not in (None, "Active"):
+        return None
+    cond = _COLUMBUS_CONDITION.get((p.get("CONDITION") or "").strip().upper())
+    surface = _COLUMBUS_SURFACE.get((p.get("SURFTYPE") or "").strip().upper())
+    width = _columbus_width(p.get("WIDTH"))
+    road = None if _blank(p.get("ROADNAME")) else p["ROADNAME"].strip().title()
+    desc = " ".join(x for x in (road, f"(width {width})" if width else None) if x) or None
+    return {
+        "id": p.get("AssetID") or p.get("FACILITYID"),
+        "condition": cond if cond in CONDITIONS else None,
+        "width_m": None,
+        "surface": surface,
+        "surface_class": S.surface_class(surface) if surface else None,
+        "cross_slope_pct": None,
+        "incomplete": None,
+        # The layer has no condition-assessment date (LASTUPDATE is a 2026 bulk edit).
+        "assessed": None,
+        "description": desc,
+    }
+
+
+def columbus_sidewalks(region: Region) -> list[dict[str, Any]]:
+    """City of Columbus sidewalk inventory ("Central Ohio Sidewalks"; CC0 1.0).
+
+    Digitised for MORPC by TranSystems from imagery for planning; the publisher states that
+    segments were not field-verified.
+    """
+    out = []
+    for f in query_bbox("columbusgis", COLUMBUS_SIDEWALKS, region):
+        p, g = f["properties"], f.get("geometry")
+        rec = columbus_sidewalk_record(p) if g else None
+        if rec is None:
+            continue
+        for line in _lines(g):
+            if len(line) >= 2:
+                out.append({**rec, "geom": [(c[0], c[1]) for c in line]})
+    return out
+
+
+def columbus_missing_sidewalks(region: Region) -> list[dict[str, Any]]:
+    """Segments the Columbus inventory records as *no* sidewalk (for cross-checks only)."""
+    out = []
+    for f in query_bbox("columbusgis", COLUMBUS_SIDEWALKS, region):
+        p, g = f["properties"], f.get("geometry")
+        if not g or p.get("TYPE") not in ("Missing Sidewalk", "No Sidewalk", "Sidewalk Gap"):
+            continue
+        if p.get("StatusLifeCycle") not in (None, "Active"):
+            continue
+        for line in _lines(g):
+            if len(line) >= 2:
+                out.append(
+                    {
+                        "id": p.get("AssetID") or p.get("FACILITYID"),
+                        "type": p["TYPE"],
+                        "geom": [(c[0], c[1]) for c in line],
+                    }
+                )
+    return out
+
+
+def _lines(g: dict[str, Any]) -> list[list[list[float]]]:
+    if g["type"] == "LineString":
+        return [g["coordinates"]]
+    if g["type"] == "MultiLineString":
+        return g["coordinates"]
+    return []
 
 
 def dc_ramps(region: Region) -> list[dict[str, Any]]:

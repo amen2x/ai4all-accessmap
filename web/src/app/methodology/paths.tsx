@@ -39,6 +39,7 @@ const NAME: Record<string, string> = {
   "seattle-capitol-hill": "Seattle",
   "nyc-lower-east-side": "New York",
   "washington-dc-downtown": "Washington, DC",
+  "columbus-downtown": "Columbus",
 };
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const m = (x: number | null) => (x === null ? "–" : x >= 1000 ? `${(x / 1000).toFixed(1)} km` : `${Math.round(x)} m`);

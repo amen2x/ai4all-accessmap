@@ -368,7 +368,15 @@ const ENDPOINTS = ["https://overpass-api.de/api/interpreter", "https://maps.mail
 const POI_RE = POI_KEYS.join("|");
 
 export function liveQuery(lon: number, lat: number, r = LIVE_RADIUS_M): string {
-  const a = `(around:${r},${lat.toFixed(6)},${lon.toFixed(6)})`;
+  return areaQuery(`(around:${r},${lat.toFixed(6)},${lon.toFixed(6)})`);
+}
+
+/** The same query for a bounding box (south, west, north, east), used for map tiles. */
+export function bboxQuery(s: number, w: number, n: number, e: number): string {
+  return areaQuery(`(${s.toFixed(6)},${w.toFixed(6)},${n.toFixed(6)},${e.toFixed(6)})`);
+}
+
+function areaQuery(a: string): string {
   return `[out:json][timeout:60][maxsize:67108864];
 (
   way${a}[highway~"^(footway|path|pedestrian|steps|corridor|cycleway|living_street)$"];
@@ -389,10 +397,14 @@ const liveCache = new Map<string, Promise<Parsed>>();
 
 /** One request per call, trying mirrors in turn; cached per rounded location for the session. */
 export function fetchLive(lon: number, lat: number, signal?: AbortSignal): Promise<Parsed> {
-  const key = `${lon.toFixed(4)},${lat.toFixed(4)}`;
+  return fetchQuery(`${lon.toFixed(4)},${lat.toFixed(4)}`, liveQuery(lon, lat), signal);
+}
+
+/** Fetch one query (cached by `key` for the session), trying the Overpass mirrors in turn. */
+export function fetchQuery(key: string, query: string, signal?: AbortSignal): Promise<Parsed> {
   const hit = liveCache.get(key);
   if (hit) return hit;
-  const body = new URLSearchParams({ data: liveQuery(lon, lat) });
+  const body = new URLSearchParams({ data: query });
   const attempt = async (): Promise<Parsed> => {
     let last: unknown = null;
     for (const url of ENDPOINTS) {

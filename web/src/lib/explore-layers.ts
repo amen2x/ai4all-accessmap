@@ -198,7 +198,7 @@ export const SIDEWALK_LEGEND: LegendItem[] = [
 ];
 
 export const sidewalkColor: ExpressionSpecification = [
-  "match", ["coalesce", ["get", "condition"], "none"], ["excellent", "good"], C.good, "fair", C.teal2, ["poor", "very_poor"], C.bad, C.unknown,
+  "match", ["coalesce", ["get", "condition"], "none"], ["excellent", "very_good", "good"], C.good, "fair", C.teal2, ["poor", "very_poor"], C.bad, C.unknown,
 ];
 
 export const PMR_LEGEND: LegendItem[] = [

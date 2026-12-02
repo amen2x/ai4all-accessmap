@@ -25,6 +25,7 @@ A record is *old* if it is dated before the stale year. Undated records (all OSM
 | seattle-capitol-hill | sdot, osm, project_sidewalk | 2107 | 764 | 78 | 370 | 637 | 3956 | 228 |
 | nyc-lower-east-side | nycdot, osm | 647 | 796 | 1 | 0 | 73 | 1517 | 0 |
 | washington-dc-downtown | dcgis, osm, project_sidewalk | 2168 | 127 | 76 | 1569 | 474 | 4414 | 162 |
+| columbus-downtown | osm, project_sidewalk | 31 | 1797 | 0 | 316 | 101 | 2245 | 0 |
 
 Rules applied:
 
@@ -33,6 +34,7 @@ Rules applied:
 - seattle-capitol-hill: R0 637, R1 764, R2 244, R3 2107, R4 1, R5 125, R6 78; agreeing corners supported only by OSM + Project Sidewalk: 493; stale-year sensitivity: {"2016": {"outdated": 330, "agreeing": 2107, "conflicting": 78, "single": 804, "unknown": 637}, "2018": {"outdated": 370, "agreeing": 2107, "conflicting": 78, "single": 764, "unknown": 637}, "2020": {"outdated": 724, "agreeing": 2085, "conflicting": 78, "single": 432, "unknown": 637}}
 - nyc-lower-east-side: R0 73, R1 796, R3 647, R6 1; agreeing corners supported only by OSM + Project Sidewalk: 0; stale-year sensitivity: {"2016": {"agreeing": 647, "conflicting": 1, "single": 796, "unknown": 73}, "2018": {"agreeing": 647, "conflicting": 1, "single": 796, "unknown": 73}, "2020": {"agreeing": 647, "conflicting": 1, "outdated": 687, "single": 109, "unknown": 73}}
 - washington-dc-downtown: R0 474, R1 127, R2 1445, R3 2168, R4 111, R5 13, R6 76; agreeing corners supported only by OSM + Project Sidewalk: 167; stale-year sensitivity: {"2016": {"agreeing": 2279, "outdated": 782, "conflicting": 76, "single": 803, "unknown": 474}, "2018": {"agreeing": 2168, "outdated": 1569, "conflicting": 76, "single": 127, "unknown": 474}, "2020": {"agreeing": 2168, "outdated": 1571, "conflicting": 76, "single": 125, "unknown": 474}}
+- columbus-downtown: R0 101, R1 1797, R2 316, R3 31; agreeing corners supported only by OSM + Project Sidewalk: 31; stale-year sensitivity: {"2016": {"agreeing": 31, "single": 2062, "outdated": 51, "unknown": 101}, "2018": {"agreeing": 31, "single": 1797, "outdated": 316, "unknown": 101}, "2020": {"agreeing": 31, "single": 782, "outdated": 1331, "unknown": 101}}
 
 ## When a second source exists, how often does it disagree?
 
@@ -53,6 +55,7 @@ Rules applied:
 - **washington-dc-downtown**: Where a second source exists, it disagrees with a Project Sidewalk 'curb ramp' label in 1.2% (95% CI 0.8–1.8%, n = 2145).
 - **washington-dc-downtown**: Where a second source exists, it disagrees with an OSM raised kerb in 0.0% (95% CI 0.0–79.3%, n = 1).
 - **washington-dc-downtown**: Where a second source exists, it disagrees with an OSM step-free kerb in 3.6% (95% CI 2.9–4.5%, n = 2248).
+- **columbus-downtown**: Where a second source exists, it disagrees with an OSM step-free kerb in 0.0% (95% CI 0.0–11.0%, n = 31).
 
 ## Conditional rates (pooled over regions; 'city' = SDOT, DC GIS and NYC DOT)
 
@@ -82,15 +85,15 @@ Among corners where the city inventory and Project Sidewalk both state a class a
 
 | Scope | Disagreeing: city newer | Agreeing: city newer | Difference | Newcombe 95% CI | Block-bootstrap 95% CI | p (z-test) | Ties excluded |
 |---|---|---|---|---|---|---|---|
-| seattle-capitol-hill | 105/151 (0.6954) | 355/1409 (0.252) | 0.4434 | [0.3625, 0.5147] | [0.3224, 0.5509] | 6.9e-30 | 1 |
-| washington-dc-downtown | 14/20 (0.7) | 842/1279 (0.6583) | 0.0417 | [-0.1788, 0.1984] | [-0.205, 0.2681] | 0.696 | 712 |
-| pooled (crude) | 119/171 (0.6959) | 1197/2688 (0.4453) | 0.2506 | [0.1756, 0.3173] | [0.1004, 0.3761] | 1.83e-10 | 713 |
+| seattle-capitol-hill | 105/151 (0.6954) | 355/1409 (0.252) | 0.4434 | [0.3625, 0.5147] | [0.3243, 0.553] | 6.9e-30 | 1 |
+| washington-dc-downtown | 14/20 (0.7) | 842/1279 (0.6583) | 0.0417 | [-0.1788, 0.1984] | [-0.2013, 0.277] | 0.696 | 712 |
+| pooled (crude) | 119/171 (0.6959) | 1197/2688 (0.4453) | 0.2506 | [0.1756, 0.3173] | [0.1084, 0.3729] | 1.83e-10 | 713 |
 
-Stratified by region (Mantel–Haenszel risk difference): 0.3927 (block-bootstrap 95% CI [0.2794, 0.499], CMH p = 9.97e-27). The crude pooled row is confounded by region (the baseline share differs between Seattle and DC) and is shown for transparency only.
+Stratified by region (Mantel–Haenszel risk difference): 0.3927 (block-bootstrap 95% CI [0.2782, 0.4966], CMH p = 9.97e-27). The crude pooled row is confounded by region (the baseline share differs between Seattle and DC) and is shown for transparency only.
 
 Disagreements by pattern (dated, untied): seattle-capitol-hill: city no_ramp / imagery ramp 0/2 city newer, city ramp / imagery no_ramp 105/149 city newer; washington-dc-downtown: city no_ramp / imagery ramp 10/16 city newer, city ramp / imagery no_ramp 4/4 city newer
 
-**Result:** seattle-capitol-hill: city record newer than the imagery at 105/151 disagreeing vs 355/1409 agreeing corners (difference 0.4434, Newcombe 95% CI [0.3625, 0.5147], block bootstrap [0.3224, 0.5509], p = 6.9e-30) — associated; washington-dc-downtown: city record newer than the imagery at 14/20 disagreeing vs 842/1279 agreeing corners (difference 0.0417, Newcombe 95% CI [-0.1788, 0.1984], block bootstrap [-0.205, 0.2681], p = 0.696) — no association shown; pooled, stratified by region: MH difference 0.3927 (95% CI [0.2794, 0.499], CMH p = 9.97e-27) — associated.
+**Result:** seattle-capitol-hill: city record newer than the imagery at 105/151 disagreeing vs 355/1409 agreeing corners (difference 0.4434, Newcombe 95% CI [0.3625, 0.5147], block bootstrap [0.3243, 0.553], p = 6.9e-30) — associated; washington-dc-downtown: city record newer than the imagery at 14/20 disagreeing vs 842/1279 agreeing corners (difference 0.0417, Newcombe 95% CI [-0.1788, 0.1984], block bootstrap [-0.2013, 0.277], p = 0.696) — no association shown; pooled, stratified by region: MH difference 0.3927 (95% CI [0.2782, 0.4966], CMH p = 9.97e-27) — associated.
 
 ## Limitations
 

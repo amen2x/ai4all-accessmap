@@ -4,7 +4,7 @@ import schema from "./generated/schema.json";
 
 export const VOCAB = schema;
 
-export type SourceId = "osm" | "project_sidewalk" | "sdot" | "dcgis" | "pmr";
+export type SourceId = "osm" | "project_sidewalk" | "sdot" | "dcgis" | "nycdot" | "columbusgis" | "pmr";
 
 export interface SourceMeta {
   name: string;

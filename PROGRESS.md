@@ -16,7 +16,9 @@ access, address names for dropped pins, penalty-method alternatives that keep th
 preferences, a pace setting, elevation markers, and a map context menu. Planning a trip now
 takes 14–69 ms in Node after warm-up (Seattle, DC, NYC presets); both DC presets went from a
 single path to three that keep the settings plus the shortest. Tests: Vitest 215, Playwright 36.
-In progress (background): a sixth area, Columbus downtown.
+Milestone 2: Columbus downtown added (sixth area); OpenStreetMap tiles load automatically
+outside the areas, rate-limited and cached on the device. Tests: pytest 671, Vitest 223,
+Playwright 36.
 
 ## Product-first workspace (2026-12-02)
 The owner asked for AccessMap to feel like a real mapping app rather than an interactive

@@ -38,6 +38,7 @@ merged, so each can be reused under its own terms.
 | `ps_labels.json`, `ps_streets.json` | [Project Sidewalk](https://projectsidewalk.org), University of Washington Makeability Lab (Saha et al., CHI 2019) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Pseudonymous user IDs are removed. |
 | `seattle-*/ramps.json`, `seattle-*/sidewalks.json` | City of Seattle, SDOT asset inventory | Public domain under the Seattle Open Data policy |
 | `washington-dc-*/ramps.json` | Government of the District of Columbia, DC GIS (ADA curb ramps, inspected 2016) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| `columbus-*/sidewalks.json` | City of Columbus GIS, "Central Ohio Sidewalks" (digitised for MORPC by TranSystems; not field-verified) | [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) as stated on the [city's item page](https://www.arcgis.com/home/item.html?id=d6ef1501f4944c868da7d361862f1124) |
 | `coverage.json`, `index.json` | AccessMap statistics computed from the files above | Same terms as the most restrictive input in that region (ODbL; CC BY-NC-SA 4.0 for Amsterdam PMR coverage counts) |
 
 Changes made by AccessMap:

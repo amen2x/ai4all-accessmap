@@ -73,6 +73,14 @@ SOURCES: dict[str, dict[str, Any]] = {
         "url": "https://data.cityofnewyork.us/Transportation/Pedestrian-Ramp-Locations/ufzp-rrqu",
         "evidence": "inventory",
     },
+    "columbusgis": {
+        "name": "City of Columbus sidewalk inventory (Central Ohio Sidewalks)",
+        "licence": "CC0 1.0",
+        "licence_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+        "attribution": "City of Columbus GIS; digitised for the Mid-Ohio Regional Planning Commission by TranSystems",
+        "url": "https://www.arcgis.com/home/item.html?id=d6ef1501f4944c868da7d361862f1124",
+        "evidence": "inventory",
+    },
     "pmr": {
         "name": "City of Amsterdam PMR network",
         "licence": "CC BY-NC-SA 4.0",
@@ -82,6 +90,9 @@ SOURCES: dict[str, dict[str, Any]] = {
         "evidence": "measured",
     },
 }
+
+# Inventories that record curb ramps (the Columbus inventory records sidewalks only).
+RAMP_INVENTORIES = ("sdot", "dcgis", "nycdot")
 
 OSM_PATH_FIELDS = [
     L.enum("kind", S.PATH_KINDS),
@@ -326,9 +337,11 @@ def build_region(region: regions.Region, refresh: bool) -> dict[str, Any]:
         ramps, inv_id = inv.dc_ramps(region), "dcgis"
     elif "nycdot" in region.sources:
         ramps, inv_id = inv.nyc_ramps(region), "nycdot"
+    elif "columbusgis" in region.sources:  # sidewalks only: no public curb-ramp inventory
+        sidewalks, inv_id = inv.columbus_sidewalks(region), "columbusgis"
     ramps = [r for r in ramps if in_bbox(r["lon"], r["lat"], bbox)]
     sidewalks = clip_lines(sidewalks, bbox)
-    if inv_id:
+    if inv_id in RAMP_INVENTORIES:
         files["ramps"] = L.encode_layer("ramps", ramps, RAMP_FIELDS, "point", src(inv_id))
         for r in ramps:
             grid.add_point(
@@ -338,16 +351,16 @@ def build_region(region: regions.Region, refresh: bool) -> dict[str, Any]:
             "ramps": dict(Counter(r["presence"] for r in ramps)),
             "ramp_condition": dict(Counter(str(r["condition"]) for r in ramps)),
         }
-        if sidewalks:
-            files["sidewalks"] = L.encode_layer(
-                "sidewalks", sidewalks, SIDEWALK_FIELDS, "line", src(inv_id)
-            )
-            for s in sidewalks:
-                grid.add_line(s["geom"], inv_sidewalk_m=True)
-            counts[inv_id]["sidewalks"] = len(sidewalks)
-            counts[inv_id]["sidewalk_condition"] = dict(
-                Counter(str(s["condition"]) for s in sidewalks)
-            )
+    elif inv_id:
+        counts[inv_id] = {}
+    if inv_id and sidewalks:
+        files["sidewalks"] = L.encode_layer(
+            "sidewalks", sidewalks, SIDEWALK_FIELDS, "line", src(inv_id)
+        )
+        for s in sidewalks:
+            grid.add_line(s["geom"], inv_sidewalk_m=True)
+        counts[inv_id]["sidewalks"] = len(sidewalks)
+        counts[inv_id]["sidewalk_condition"] = dict(Counter(str(s["condition"]) for s in sidewalks))
 
     # PMR (Amsterdam): coverage only; the segments themselves ship in amsterdam/segments.json
     pmr = pmr_segments(region)
