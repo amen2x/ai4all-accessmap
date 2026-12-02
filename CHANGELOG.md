@@ -4,6 +4,12 @@ All notable changes to AccessMap. Dates are 2026.
 
 ## [2.1.0-dev] — unreleased (branch `feature/accessmap-v2`) — map-first, multi-source product
 
+### Refinement milestone 6 (2026-12-02): saved places and sharing
+- Save any place (star on the place card); saved places are kept on this device only, appear
+  first in search (and match as you type), and are listed on the home panel.
+- Search suggestions are grouped (Saved, Recent, Places with detailed data).
+- "Share these directions" copies (or, on phones, shares) a link to the trip.
+
 ### Refinement milestone 5 (2026-12-02): entrances, draggable trips, measurements
 - Directions go to a mapped step-free entrance when one is within 80 m of the destination
   (`chooseArrival` in `lib/trip.ts`; entrances decoded in the planning worker), and say so;

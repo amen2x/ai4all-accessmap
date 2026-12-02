@@ -9,7 +9,7 @@ import type { RegionMeta } from "@/lib/regions";
 import { stepText, TAG_LABEL, type Candidate, type NoteKind, type RouteNote, type RouteStep, type TripResult } from "@/lib/trip";
 import type { Place } from "@/lib/workspace-state";
 
-import { IBack, IChevronDown, IInfo, IPin, ISliders, IStairs, ISwap, IWarning, IWheel } from "./icons";
+import { IBack, IChevronDown, IInfo, IPin, IShare, ISliders, IStairs, ISwap, IWarning, IWheel } from "./icons";
 import { PlaceSearch, type PlaceHit } from "./place-search";
 
 export type TripState =
@@ -58,7 +58,11 @@ export function DirectionsPanel({
   onFocus,
   pickMode,
   onPickMode,
+  onShare,
+  shared,
 }: {
+  onShare: () => void;
+  shared: boolean;
   regions: RegionMeta[];
   activeRegion: string | null;
   from: Place | null;
@@ -257,6 +261,12 @@ export function DirectionsPanel({
               </button>
             )}
             {cands[selected] && <RouteDetail c={cands[selected]} onHover={onHover} onFocus={onFocus} />}
+            <div className="mx-3 mt-3">
+              <button type="button" onClick={onShare} className="flex items-center gap-2 rounded-full border border-rule-strong px-4 py-2 text-sm font-bold text-meets hover:bg-meets-soft/50">
+                <IShare className="h-[18px] w-[18px]" />
+                {shared ? "Link copied" : "Share these directions"}
+              </button>
+            </div>
             <p className="mx-4 mt-4 text-xs leading-relaxed text-ink-3">
               These paths compare what sources document. They are not turn-by-turn directions and nothing here confirms a path is accessible: conditions change, and anything
               no source records is shown as unknown. Times use your pace ({PACE_MPS[prefs.pace]} m/s).{" "}

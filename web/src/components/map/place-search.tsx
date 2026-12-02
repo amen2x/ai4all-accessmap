@@ -1,13 +1,14 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { DESTINATIONS } from "@/lib/destinations";
 import { formatAddress, KIND_LABEL, parseCoordinates, searchWorld, type LocationResult, type WorldResult } from "@/lib/location-search";
 import type { RegionMeta } from "@/lib/regions";
 
-import { IClock, IClose, IGlobe, ILocate, IPin, ISearch, IStreet } from "./icons";
+import { IClock, IClose, IGlobe, ILocate, IPin, ISearch, IStar, IStreet } from "./icons";
 import { useGazetteers } from "./use-gazetteers";
+import { isSaved, useSavedPlaces } from "@/lib/saved-places";
 
 /**
  * The workspace search field. Suggestions come only from AccessMap's own place index
@@ -61,6 +62,7 @@ type Option =
   | { key: string; type: "me" }
   | { key: string; type: "coords"; lon: number; lat: number }
   | { key: string; type: "recent"; hit: PlaceHit }
+  | { key: string; type: "saved"; hit: PlaceHit }
   | { key: string; type: "example"; hit: PlaceHit }
   | { key: string; type: "local"; r: LocationResult }
   | { key: string; type: "world-search" }
@@ -75,6 +77,8 @@ function describeHit(r: LocationResult): string | null {
   }
   return KIND_LABEL[r.kind];
 }
+
+const GROUP_HEADING: Partial<Record<Option["type"], string>> = { saved: "Saved", recent: "Recent", example: "Places with detailed data" };
 
 const kindIcon = (kind: string) => (kind === "street" ? IStreet : kind === "recent" ? IClock : IPin);
 
@@ -115,6 +119,7 @@ export function PlaceSearch({
   const [active, setActive] = useState(-1);
   const [world, setWorld] = useState<{ query: string; status: "loading" | "ready" | "error"; results: WorldResult[] } | null>(null);
   const [recent, setRecent] = useState<PlaceHit[]>([]);
+  const saved = useSavedPlaces();
   const [locating, setLocating] = useState<"idle" | "busy" | "denied">("idle");
   // Load the place index only when someone is searching: a field that merely shows a chosen
   // place (directions) must not pull ~3 MB of names and build search indexes on the main thread.
@@ -147,21 +152,25 @@ export function PlaceSearch({
 
   const options: Option[] = useMemo(() => {
     const out: Option[] = [];
+    const savedHits: PlaceHit[] = saved.map((p) => ({ lon: p.lon, lat: p.lat, name: p.name, kind: "saved", detail: p.detail ?? null }));
     if (!editing) {
       if (offerMyLocation) out.push({ key: "me", type: "me" });
-      for (const r of recent) out.push({ key: `recent-${r.name}-${r.lon}`, type: "recent", hit: r });
-      if (!recent.length)
+      for (const h of savedHits.slice(0, 5)) out.push({ key: `saved-${h.name}-${h.lon}`, type: "saved", hit: h });
+      for (const r of recent) if (!isSaved(saved, r)) out.push({ key: `recent-${r.name}-${r.lon}`, type: "recent", hit: r });
+      if (!recent.length && !saved.length)
         for (const d of DESTINATIONS.slice(0, 5)) out.push({ key: `ex-${d.id}`, type: "example", hit: { lon: d.lon, lat: d.lat, name: d.name, kind: "poi", detail: `${d.kind} · ${d.city}` } });
       return out;
     }
     if (coord) out.push({ key: "coords", type: "coords", lon: coord.lon, lat: coord.lat });
+    const ql = q.trim().toLowerCase();
+    for (const h of savedHits) if (h.name.toLowerCase().includes(ql)) out.push({ key: `saved-${h.name}-${h.lon}`, type: "saved", hit: h });
     results.forEach((r, i) => out.push({ key: `l-${i}-${r.name}`, type: "local", r }));
     if (!coord && q.trim().length >= 3) {
       if (world?.query === q.trim() && world.status === "ready") world.results.forEach((r, i) => out.push({ key: `w-${i}`, type: "world", r }));
       else out.push({ key: "world-search", type: "world-search" });
     }
     return out;
-  }, [editing, offerMyLocation, recent, coord, results, q, world]);
+  }, [editing, offerMyLocation, recent, saved, coord, results, q, world]);
 
   const countryOf = (id: string) => regions.find((x) => x.id === id)?.country;
   const regionName = (id: string) => {
@@ -209,6 +218,7 @@ export function PlaceSearch({
       case "coords":
         return finish({ lon: o.lon, lat: o.lat, name: `${o.lat.toFixed(5)}, ${o.lon.toFixed(5)}`, kind: "coords", zoom: 17 });
       case "recent":
+      case "saved":
       case "example":
         return finish(o.hit);
       case "local":
@@ -240,6 +250,95 @@ export function PlaceSearch({
     if (results[0] && results[0].match !== "partial") return choose({ key: "l", type: "local", r: results[0] });
     runWorld();
   };
+
+  const renderOption = (o: Option, i: number) => {
+              const sel = i === active;
+              const cls = `flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left text-sm ${sel ? "bg-sunken" : "hover:bg-sunken/70"}`;
+              const common = { id: optId(i), role: "option" as const, "aria-selected": sel, onMouseDown: (e: React.MouseEvent) => e.preventDefault(), onClick: () => choose(o), className: cls };
+              if (o.type === "me")
+                return (
+                  <li key={o.key} {...common}>
+                    <Bubble tone="blue">
+                      <ILocate className="h-[18px] w-[18px]" />
+                    </Bubble>
+                    <span>
+                      <span className="block font-bold text-meets">{locating === "busy" ? "Finding your location…" : "Your location"}</span>
+                      {locating === "denied" && <span className="block text-xs text-fails">Location is unavailable or was not allowed.</span>}
+                    </span>
+                  </li>
+                );
+              if (o.type === "coords")
+                return (
+                  <li key={o.key} {...common}>
+                    <Bubble>
+                      <IPin className="h-[18px] w-[18px]" />
+                    </Bubble>
+                    <span>
+                      <span className="block font-bold">Go to coordinates</span>
+                      <span className="block text-xs text-ink-3">
+                        {o.lat.toFixed(5)}, {o.lon.toFixed(5)}
+                      </span>
+                    </span>
+                  </li>
+                );
+              if (o.type === "recent" || o.type === "example" || o.type === "saved") {
+                const Icon = o.type === "recent" ? IClock : o.type === "saved" ? IStar : kindIcon(o.hit.kind);
+                return (
+                  <li key={o.key} {...common}>
+                    <Bubble>
+                      <Icon className="h-[18px] w-[18px]" />
+                    </Bubble>
+                    <span className="min-w-0">
+                      <span className="block truncate font-bold">{o.hit.name}</span>
+                      {o.hit.detail && <span className="block truncate text-xs text-ink-3">{o.hit.detail}</span>}
+                    </span>
+                  </li>
+                );
+              }
+              if (o.type === "local") {
+                const Icon = kindIcon(o.r.kind);
+                return (
+                  <li key={o.key} {...common}>
+                    <Bubble>
+                      <Icon className="h-[18px] w-[18px]" />
+                    </Bubble>
+                    <span className="min-w-0">
+                      <span className="block truncate font-bold">
+                        <Highlight text={o.r.kind === "address" ? formatAddress(o.r.name, countryOf(o.r.regionId)) : o.r.name} q={q} />
+                        {o.r.match === "different_number" && <span className="ml-2 rounded bg-fails-soft px-1 text-xs font-normal text-fails">different house number</span>}
+                      </span>
+                      <span className="block truncate text-xs text-ink-3">
+                        {KIND_LABEL[o.r.kind]}
+                        {o.r.detail && o.r.kind !== "address" ? ` · ${o.r.detail.replace(/^[a-z_]+=/, "").replace(/_/g, " ")}` : o.r.detail ? ` · ${o.r.detail}` : ""} · {regionName(o.r.regionId)}
+                      </span>
+                    </span>
+                  </li>
+                );
+              }
+              if (o.type === "world-search")
+                return (
+                  <li key={o.key} {...common}>
+                    <Bubble>
+                      <IGlobe className="h-[18px] w-[18px]" />
+                    </Bubble>
+                    <span>
+                      <span className="block font-bold">Search everywhere for “{q.trim()}”</span>
+                      <span className="block text-xs text-ink-3">{world?.status === "error" ? "Worldwide search is unavailable right now. Try again." : "Uses OpenStreetMap Nominatim"}</span>
+                    </span>
+                  </li>
+                );
+              return (
+                <li key={o.key} {...common}>
+                  <Bubble>
+                    <IGlobe className="h-[18px] w-[18px]" />
+                  </Bubble>
+                  <span className="min-w-0">
+                    <span className="block truncate font-bold">{o.r.name.split(",")[0]}</span>
+                    <span className="block truncate text-xs text-ink-3">{o.r.name.split(",").slice(1).join(",").trim()}</span>
+                  </span>
+                </li>
+              );
+              };
 
   const open = focused && (options.length > 0 || (editing && gaz.status === "loading") || world?.status === "loading");
   const optId = (i: number) => `${listId}-o${i}`;
@@ -322,98 +421,18 @@ export function PlaceSearch({
       {open && (
         <div className="absolute inset-x-0 top-full z-40 mt-1 overflow-hidden rounded-2xl bg-surface shadow-[0_8px_28px_-6px_rgba(20,32,28,0.35)] ring-1 ring-black/5">
           <ul id={listId} role="listbox" aria-label="Suggestions" className="max-h-[min(60vh,26rem)] overflow-y-auto py-1.5">
-            {!editing && recent.length > 0 && <li role="presentation" className="px-4 pt-1 pb-1 text-xs font-bold text-ink-3">Recent</li>}
-            {!editing && !recent.length && options.some((o) => o.type === "example") && (
-              <li role="presentation" className="px-4 pt-1 pb-1 text-xs font-bold text-ink-3">
-                Places with detailed data
-              </li>
-            )}
             {options.map((o, i) => {
-              const sel = i === active;
-              const cls = `flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left text-sm ${sel ? "bg-sunken" : "hover:bg-sunken/70"}`;
-              const common = { id: optId(i), role: "option" as const, "aria-selected": sel, onMouseDown: (e: React.MouseEvent) => e.preventDefault(), onClick: () => choose(o), className: cls };
-              if (o.type === "me")
-                return (
-                  <li key={o.key} {...common}>
-                    <Bubble tone="blue">
-                      <ILocate className="h-[18px] w-[18px]" />
-                    </Bubble>
-                    <span>
-                      <span className="block font-bold text-meets">{locating === "busy" ? "Finding your location…" : "Your location"}</span>
-                      {locating === "denied" && <span className="block text-xs text-fails">Location is unavailable or was not allowed.</span>}
-                    </span>
+              const heading = GROUP_HEADING[o.type] && o.type !== options[i - 1]?.type ? GROUP_HEADING[o.type] : null;
+              const row = renderOption(o, i);
+              return heading ? (
+                <Fragment key={o.key}>
+                  <li role="presentation" className="px-4 pt-2 pb-1 text-xs font-bold text-ink-3">
+                    {heading}
                   </li>
-                );
-              if (o.type === "coords")
-                return (
-                  <li key={o.key} {...common}>
-                    <Bubble>
-                      <IPin className="h-[18px] w-[18px]" />
-                    </Bubble>
-                    <span>
-                      <span className="block font-bold">Go to coordinates</span>
-                      <span className="block text-xs text-ink-3">
-                        {o.lat.toFixed(5)}, {o.lon.toFixed(5)}
-                      </span>
-                    </span>
-                  </li>
-                );
-              if (o.type === "recent" || o.type === "example") {
-                const Icon = o.type === "recent" ? IClock : kindIcon(o.hit.kind);
-                return (
-                  <li key={o.key} {...common}>
-                    <Bubble>
-                      <Icon className="h-[18px] w-[18px]" />
-                    </Bubble>
-                    <span className="min-w-0">
-                      <span className="block truncate font-bold">{o.hit.name}</span>
-                      {o.hit.detail && <span className="block truncate text-xs text-ink-3">{o.hit.detail}</span>}
-                    </span>
-                  </li>
-                );
-              }
-              if (o.type === "local") {
-                const Icon = kindIcon(o.r.kind);
-                return (
-                  <li key={o.key} {...common}>
-                    <Bubble>
-                      <Icon className="h-[18px] w-[18px]" />
-                    </Bubble>
-                    <span className="min-w-0">
-                      <span className="block truncate font-bold">
-                        <Highlight text={o.r.kind === "address" ? formatAddress(o.r.name, countryOf(o.r.regionId)) : o.r.name} q={q} />
-                        {o.r.match === "different_number" && <span className="ml-2 rounded bg-fails-soft px-1 text-xs font-normal text-fails">different house number</span>}
-                      </span>
-                      <span className="block truncate text-xs text-ink-3">
-                        {KIND_LABEL[o.r.kind]}
-                        {o.r.detail && o.r.kind !== "address" ? ` · ${o.r.detail.replace(/^[a-z_]+=/, "").replace(/_/g, " ")}` : o.r.detail ? ` · ${o.r.detail}` : ""} · {regionName(o.r.regionId)}
-                      </span>
-                    </span>
-                  </li>
-                );
-              }
-              if (o.type === "world-search")
-                return (
-                  <li key={o.key} {...common}>
-                    <Bubble>
-                      <IGlobe className="h-[18px] w-[18px]" />
-                    </Bubble>
-                    <span>
-                      <span className="block font-bold">Search everywhere for “{q.trim()}”</span>
-                      <span className="block text-xs text-ink-3">{world?.status === "error" ? "Worldwide search is unavailable right now. Try again." : "Uses OpenStreetMap Nominatim"}</span>
-                    </span>
-                  </li>
-                );
-              return (
-                <li key={o.key} {...common}>
-                  <Bubble>
-                    <IGlobe className="h-[18px] w-[18px]" />
-                  </Bubble>
-                  <span className="min-w-0">
-                    <span className="block truncate font-bold">{o.r.name.split(",")[0]}</span>
-                    <span className="block truncate text-xs text-ink-3">{o.r.name.split(",").slice(1).join(",").trim()}</span>
-                  </span>
-                </li>
+                  {row}
+                </Fragment>
+              ) : (
+                row
               );
             })}
             {editing && gaz.status === "loading" && !results.length && <li className="px-4 py-2.5 text-sm text-ink-3">Loading place names…</li>}

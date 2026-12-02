@@ -13,6 +13,7 @@ import { LAYERS, type LayerKey } from "@/lib/explore-layers";
 import { tilesForCircle } from "@/lib/live-tiles";
 import { DEFAULT_PREFS, describePrefs, loadPrefs, savePrefs, type MobilityPrefs } from "@/lib/preferences";
 import { bboxBounds, loadRegionsIndex, regionContaining, type RegionMeta, type RegionsIndex } from "@/lib/regions";
+import { isSaved, toggleSaved, useSavedPlaces, type SavedPlace } from "@/lib/saved-places";
 import { planTripAsync, warmTrips } from "@/lib/trip-client";
 import { DEFAULT_LAYERS, parseWorkspace, serializeWorkspace, type Place, type WorkspaceState } from "@/lib/workspace-state";
 
@@ -22,7 +23,7 @@ import { AppMenu } from "./app-menu";
 import { CategoryChips, CategoryResults, type CategoryHit } from "./category";
 import { MapContextMenu } from "./context-menu";
 import { DirectionsPanel, type TripState } from "./directions";
-import { IChevronRight, IDirections, ILocate, IMenu, IMinus, IPlus, IWheel } from "./icons";
+import { IChevronRight, IDirections, ILocate, IMenu, IMinus, IPlus, IStar, IWheel } from "./icons";
 import { LayersMenu, MapKey } from "./layers-menu";
 import { PlaceCard, type PlaceView } from "./place-card";
 import { PlaceSearch, type PlaceHit } from "./place-search";
@@ -126,6 +127,7 @@ function WorkspaceReady({ index }: { index: RegionsIndex }) {
   const [homeOpen, setHomeOpen] = useState(true);
   const [catResults, setCatResults] = useState<{ key: string; hits: CategoryHit[] } | null>(null);
   const [catCenter, setCatCenter] = useState<[number, number] | null>(null);
+  const savedPlaces = useSavedPlaces();
   const [ctxMenu, setCtxMenu] = useState<{ p: [number, number]; at: { x: number; y: number } } | null>(null);
   const [sheetInset, setSheetInset] = useState(0);
   const [mapDragged, setMapDragged] = useState(0);
@@ -469,6 +471,8 @@ function WorkspaceReady({ index }: { index: RegionsIndex }) {
         onFocus={(lon, lat) => fly([lon, lat], 18.5)}
         pickMode={pickMode}
         onPickMode={setPickMode}
+        onShare={share}
+        shared={shared}
       />
     );
   } else if (placeView) {
@@ -489,6 +493,8 @@ function WorkspaceReady({ index }: { index: RegionsIndex }) {
         onClose={() => update({ place: null })}
         onFocusItem={focusItem}
         access={placeAccess}
+        saved={isSaved(savedPlaces, placeView)}
+        onToggleSave={() => placeView && toggleSaved({ name: placeView.name ?? `${placeView.lat.toFixed(5)}, ${placeView.lon.toFixed(5)}`, lon: placeView.lon, lat: placeView.lat, detail: placeView.detail ?? null })}
       />
     );
   } else if (s.cat) {
@@ -527,6 +533,12 @@ function WorkspaceReady({ index }: { index: RegionsIndex }) {
         onDirections={() => openDirections(null)}
         onRegion={(r) => setFlyTo({ center: r.center, bounds: bboxBounds(r.bbox), key: Date.now() })}
         onClose={desktop ? () => setHomeOpen(false) : undefined}
+        saved={savedPlaces}
+        onSaved={(p) => {
+          update({ place: { lon: p.lon, lat: p.lat, name: p.name }, sel: null, dir: false, cat: null });
+          setPlaceMeta({ kind: "saved", detail: p.detail ?? null });
+          fly([p.lon, p.lat], 17);
+        }}
       />
     );
   }
@@ -823,7 +835,11 @@ function HomeBody({
   onDirections,
   onRegion,
   onClose,
+  saved,
+  onSaved,
 }: {
+  saved: SavedPlace[];
+  onSaved: (p: SavedPlace) => void;
   index: RegionsIndex;
   prefs: MobilityPrefs;
   prefsKnown: boolean;
@@ -858,6 +874,27 @@ function HomeBody({
         </button>
       </div>
       {prefsKnown && <p className="mt-2 truncate text-xs text-ink-3">Paths are compared for: {describePrefs(prefs)}</p>}
+
+      {saved.length > 0 && (
+        <>
+          <h3 className="mt-5 text-xs font-bold tracking-wide text-ink-3 uppercase">Saved places</h3>
+          <ul className="mt-1.5 space-y-0.5">
+            {saved.slice(0, 6).map((p) => (
+              <li key={`${p.lon},${p.lat}`}>
+                <button type="button" onClick={() => onSaved(p)} className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-sunken">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-meets-soft text-meets" aria-hidden="true">
+                    <IStar className="h-[18px] w-[18px]" filled />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-bold">{p.name}</span>
+                    {p.detail && <span className="block truncate text-xs text-ink-3">{p.detail}</span>}
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
 
       <h3 className="mt-5 text-xs font-bold tracking-wide text-ink-3 uppercase">Areas with detailed data</h3>
       <ul className="mt-1.5 space-y-0.5">

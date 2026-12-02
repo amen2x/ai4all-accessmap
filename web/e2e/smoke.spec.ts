@@ -107,6 +107,16 @@ test("the Back button closes panels one at a time", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Find your way around, step by step" })).toBeVisible();
 });
 
+test("a saved place appears on the home panel and in search", async ({ page }) => {
+  await page.goto("/?c=-122.32233,47.62294,16.60&p=-122.32233,47.62294&pn=Capitol%20Hill%20Branch%20Library");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Saved", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Close place" }).click();
+  await expect(page.getByRole("heading", { name: "Saved places" })).toBeVisible();
+  await page.getByRole("combobox", { name: "Search AccessMap" }).click();
+  await expect(page.getByRole("option", { name: /Capitol Hill Branch Library/ }).first()).toBeVisible();
+});
+
 test("old journey links open directions", async ({ page }) => {
   await page.goto("/journey?preset=dc-metro-convention");
   await expect(page).toHaveURL(/dir=1.*from=-77\.02862/, { timeout: 30_000 });

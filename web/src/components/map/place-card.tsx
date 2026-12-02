@@ -5,7 +5,7 @@ import type { AreaAnalysis, NearbyItem } from "@/lib/analysis";
 import type { RegionMeta, RegionsIndex } from "@/lib/regions";
 
 import { AccessTag, type Access } from "./category";
-import { IClose, IDirections, IGlobe, IShare, IStairs } from "./icons";
+import { IClose, IDirections, IGlobe, IShare, IStairs, IStar } from "./icons";
 import type { LoadStatus } from "./use-map-data";
 
 export interface PlaceView {
@@ -35,8 +35,12 @@ export function PlaceCard({
   onClose,
   onFocusItem,
   access,
+  saved,
+  onToggleSave,
 }: {
   access?: Access;
+  saved: boolean;
+  onToggleSave: () => void;
   place: PlaceView;
   index: RegionsIndex;
   region: RegionMeta | null;
@@ -79,6 +83,15 @@ export function PlaceCard({
         <button type="button" onClick={onDirections} className="flex h-10 shrink-0 items-center gap-2 rounded-full bg-meets px-4 text-sm font-bold text-white hover:bg-[#184d8c]">
           <IDirections className="h-[18px] w-[18px]" />
           Directions
+        </button>
+        <button
+          type="button"
+          onClick={onToggleSave}
+          aria-pressed={saved}
+          className="flex h-10 shrink-0 items-center gap-2 rounded-full border border-rule-strong px-4 text-sm font-bold text-meets hover:bg-meets-soft/50 aria-pressed:border-meets aria-pressed:bg-meets-soft"
+        >
+          <IStar className="h-[18px] w-[18px]" filled={saved} />
+          {saved ? "Saved" : "Save"}
         </button>
         <button type="button" onClick={onShare} className="flex h-10 shrink-0 items-center gap-2 rounded-full border border-rule-strong px-4 text-sm font-bold text-meets hover:bg-meets-soft/50">
           <IShare className="h-[18px] w-[18px]" />
