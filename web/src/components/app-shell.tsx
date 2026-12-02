@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
-import { IconChevronUp, IconExplore, IconRoute } from "./icons";
+import { IconChevronUp, IconExplore, IconRoute, IconSurvey } from "./icons";
 
 /**
  * Shared layout for the full-screen map apps (Explore, Journeys, Survey planner).
@@ -23,7 +23,7 @@ export const useSheetInset = () => useContext(SheetInset);
 const MODES: Array<{ id: AppMode; label: string; href: string; Icon: (p: { className?: string }) => ReactNode }> = [
   { id: "explore", label: "Explore", href: "/explore", Icon: IconExplore },
   { id: "journey", label: "Journeys", href: "/journey", Icon: IconRoute },
-  // { id: "survey", label: "Survey", href: "/survey", Icon: IconSurvey },  -- enabled with the survey planner page
+  { id: "survey", label: "Survey", href: "/survey", Icon: IconSurvey },
 ];
 
 export function ModeBar({ mode, region }: { mode: AppMode; region: string | null }) {

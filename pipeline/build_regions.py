@@ -403,7 +403,13 @@ def build_region(region: regions.Region, refresh: bool) -> dict[str, Any]:
                 *files,
                 *(
                     x
-                    for x in ("survey_targets", "disagreements")
+                    for x in (
+                        "survey_targets",
+                        "disagreements",
+                        "evidence",
+                        "network",
+                        "survey_plans",
+                    )
                     if (out_dir / f"{x}.json").exists()
                 ),
             ]

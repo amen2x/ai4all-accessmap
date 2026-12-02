@@ -24,7 +24,7 @@ export const C = {
   violet: "#6b5b95",
 } as const;
 
-export type LayerKey = "entrances" | "disagree" | "survey" | "coverage" | "paths" | "crossings" | "kerbs" | "barriers" | "places" | "ps" | "psStreets" | "ramps" | "sidewalks" | "pmr";
+export type LayerKey = "evidence" | "entrances" | "disagree" | "survey" | "coverage" | "paths" | "crossings" | "kerbs" | "barriers" | "places" | "ps" | "psStreets" | "ramps" | "sidewalks" | "pmr";
 
 export interface LegendItem {
   label: string;
@@ -42,6 +42,7 @@ export interface LayerDef {
 }
 
 export const LAYERS: LayerDef[] = [
+  { key: "evidence", file: "evidence", label: "How sure are we?", group: "Analysis", description: "Every corner with ramp or kerb evidence, by how well it is supported: sources agreeing, a single source, conflicting, outdated, or nothing recorded.", defaultOn: false },
   { key: "disagree", file: "disagreements", label: "Sources disagree", group: "Analysis", description: "Corners where the city inventory, OpenStreetMap and Project Sidewalk contradict each other about the ramp. Worth checking on the ground.", defaultOn: false },
   { key: "survey", file: "survey_targets", label: "Survey priorities", group: "Analysis", description: "Unknown crossings, kerbs and streets that the most sample trips between real places depend on. Bigger = more trips.", defaultOn: false },
   { key: "coverage", file: "coverage", label: "Documentation coverage", group: "Analysis", description: "Share of crossings, path length and places that carry accessibility tags in OpenStreetMap, per hexagon (~0.1 km²).", defaultOn: false },
@@ -206,6 +207,23 @@ export const PMR_LEGEND: LegendItem[] = [
 ];
 
 // ------------------------------------------------------------------ coverage
+
+/** Certainty palette: deliberately separate from the blue/orange accessibility colours. */
+export const EVIDENCE_COLORS: Record<string, string> = {
+  agreeing: "#0b4f57",
+  single: "#4f8a8b",
+  conflicting: "#6b5b95",
+  outdated: "#9a6a12",
+  unknown: "#8f949b",
+};
+
+export const EVIDENCE_LEGEND: LegendItem[] = [
+  { label: "Two or more sources agree", color: EVIDENCE_COLORS.agreeing, shape: "dot" },
+  { label: "One source only", color: EVIDENCE_COLORS.single, shape: "dot" },
+  { label: "Sources conflict", color: EVIDENCE_COLORS.conflicting, shape: "dot" },
+  { label: "Evidence is old (before 2018) or superseded", color: EVIDENCE_COLORS.outdated, shape: "dot" },
+  { label: "Crossing mapped, nothing recorded", color: EVIDENCE_COLORS.unknown, shape: "ring" },
+];
 
 export const ENTRANCE_LEGEND: LegendItem[] = [
   { label: "Step-free entrance documented", color: C.good, shape: "dot" },

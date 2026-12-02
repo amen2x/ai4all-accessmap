@@ -125,6 +125,19 @@ test("neighbourhood comparison shows districts with intervals", async ({ page })
   expect(errors).toEqual([]);
 });
 
+test("survey planner simulates a budget against random choice", async ({ page }) => {
+  const errors = trackErrors(page);
+  await page.goto("/survey?region=seattle-capitol-hill");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("check first");
+  const result = page.locator("[aria-live=polite]").filter({ hasText: "held-out sample trips" });
+  await expect(result).toContainText("places", { timeout: 30_000 });
+  await page.getByLabel(/Survey budget/).fill("5");
+  await expect(result).toContainText("surveying 5 places");
+  await expect(page.getByRole("list").filter({ hasText: "1." }).first()).toBeVisible();
+  await expectNoSeriousA11yViolations(page);
+  expect(errors).toEqual([]);
+});
+
 test("methodology renders sources, experiments and the research archive", async ({ page }) => {
   const errors = trackErrors(page);
   await page.goto("/methodology");

@@ -185,6 +185,8 @@ def test_built_index_matches_regions():
         assert r["coverage"]["crossings_kerb"] <= r["coverage"]["crossings"]
         assert all(f"{name}.json" for name in r["files"])
         for name in r["files"]:
+            if name in ("survey_plans", "network"):  # analysis outputs, not map layers
+                continue
             layer = json.loads((idx.parent / r["id"] / f"{name}.json").read_text(encoding="utf-8"))
             assert layer["format"] == L.FORMAT and layer["source"]
             assert len(next(iter(layer["columns"].values()))) == layer["count"]

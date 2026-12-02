@@ -5,8 +5,10 @@ import { EvidenceBadge, type Evidence } from "@/components/explore/evidence";
 import { readRegionsIndex } from "@/lib/coverage-server";
 import { VOCAB } from "@/lib/regions";
 
+import { CertaintyMethod } from "./certainty";
 import { Findings } from "./findings";
 import { JourneysMethod } from "./journeys";
+import { SurveyMethod } from "./survey";
 
 export const metadata: Metadata = {
   title: "Methodology",
@@ -79,11 +81,13 @@ export default function MethodologyPage() {
           {[
             ["sources", "Sources"],
             ["evidence", "Evidence model"],
+            ["certainty", "How sure are we?"],
             ["crossings", "Crossings"],
             ["coverage", "Coverage"],
             ["analysis", "Area analysis"],
             ["journeys", "Journeys & slopes"],
             ["divide", "Neighbourhoods"],
+            ["survey", "Survey planning"],
             ["search", "Search"],
             ["findings", "Experiments"],
             ["limits", "Limitations"],
@@ -175,6 +179,10 @@ export default function MethodologyPage() {
         </p>
       </Section>
 
+      <Section id="certainty" title="How sure are we? Evidence status">
+        <CertaintyMethod />
+      </Section>
+
       <Section id="crossings" title="Crossings: combining kerb evidence">
         <p className="prose-am">
           OpenStreetMap records kerbs in several ways: on the crossing node, on separate kerb nodes at each end of a crossing way, or as free-standing
@@ -249,6 +257,10 @@ export default function MethodologyPage() {
           The comparison describes records, not residents. It reports assessment coverage alongside each rate, because a district with fewer rated
           sidewalks has less evidence behind it, and it makes no causal claim about why districts differ.
         </p>
+      </Section>
+
+      <Section id="survey" title="Survey planning (simulation)">
+        <SurveyMethod />
       </Section>
 
       <Section id="search" title="Search">

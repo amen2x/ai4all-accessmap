@@ -176,6 +176,31 @@ function describe(layer: LayerKey, p: Props): { title: string; rows: Row[] } {
           { label: "Assessed", value: v(p.assessed) },
         ],
       };
+    case "evidence": {
+      const STATUS: Record<string, string> = {
+        agreeing: "Two or more sources agree",
+        single: "One source only",
+        conflicting: "Sources conflict",
+        outdated: "Evidence is old or superseded by newer evidence",
+        unknown: "Crossing mapped; no source records its kerbs",
+      };
+      const NAME: Record<string, string> = { osm: "OpenStreetMap", sdot: "Seattle city record", dcgis: "DC city record", nycdot: "NYC DOT survey", ps: "Project Sidewalk", project_sidewalk: "Project Sidewalk", crowd: "Project Sidewalk", city: "City record" };
+      const claims = typeof p.sources === "string" && p.sources
+        ? (p.sources as string).split(";").map((part) => {
+            const [who, rest] = part.split("=");
+            const [cls, date] = (rest ?? "").split("@");
+            return `${NAME[who] ?? who}: ${cls === "ramp" ? "ramp / step-free" : cls === "no_ramp" ? "no ramp / raised" : cls}${date ? ` (${date})` : ""}`;
+          })
+        : [];
+      return {
+        title: STATUS[p.status as string] ?? "Evidence",
+        rows: [
+          { label: "Best-supported answer", value: p.class === "ramp" ? "ramp / step-free" : p.class === "no_ramp" ? "no ramp / raised kerb" : null, evidence: "derived" },
+          ...claims.map((c, i) => ({ label: i === 0 ? "What each source says" : " ".repeat(i), value: c })),
+          { label: "Decision rule", value: v(p.rule), note: "See Methodology: rules R0–R6 decide the status from sources and dates; no probability is invented." },
+        ],
+      };
+    }
     case "entrances":
       return {
         title: (p.name as string) ? `Entrance: ${p.name}` : `Entrance (${label(p.entrance) ?? "unspecified"})`,
