@@ -4,6 +4,14 @@ All notable changes to AccessMap. Dates are 2026.
 
 ## [2.1.0-dev] — unreleased (branch `feature/accessmap-v2`) — map-first, multi-source product
 
+### Refinement milestone 7 (2026-12-02): How it works
+- "How it works" opens with six plain-language cards (sources, unknowns, cross-checks,
+  directions, beyond the areas, limits) linking into the technical documentation.
+- New sections: how directions are chosen for your needs (preference search, penalty
+  alternatives, ranking, entrances, worker), and how OpenStreetMap loads outside the areas.
+- Limitations now cover temporary conditions and estimated slopes, and say exactly what
+  "best fit for your settings" means; the sources table includes NYC DOT and Columbus.
+
 ### Refinement milestone 6 (2026-12-02): saved places and sharing
 - Save any place (star on the place card); saved places are kept on this device only, appear
   first in search (and match as you type), and are listed on the home panel.

@@ -28,7 +28,7 @@ const SOURCE_ROWS = [
   {
     id: "project_sidewalk",
     what: "Curb ramps, missing ramps, obstacles, surface problems, missing sidewalks, with severity and validation counts",
-    where: "≈50 public city deployments (Amsterdam, Seattle and Washington, DC used here)",
+    where: "≈50 public city deployments (Amsterdam, Seattle, Washington, DC and Columbus used here)",
     update: "Continuous crowdsourcing",
     limits: "Labels reflect the date of the street-level imagery; coverage within a city is partial; label practice differs between cities",
   },
@@ -45,6 +45,20 @@ const SOURCE_ROWS = [
     where: "Washington, DC",
     update: "Inspected 2016",
     limits: "A decade old; ramps built since are not reflected",
+  },
+  {
+    id: "nycdot",
+    what: "Pedestrian ramp locations with measured running and cross slopes, widths and gutter lips",
+    where: "New York City (Lower East Side used here)",
+    update: "Measurements from street-level imagery; dates vary by record",
+    limits: "Measured from imagery, not a compliance finding; corners without a ramp are not recorded",
+  },
+  {
+    id: "columbusgis",
+    what: "Sidewalk segments, including where a sidewalk is missing, with condition",
+    where: "Central Ohio (downtown Columbus used here)",
+    update: "Regional layer maintained for the regional planning commission",
+    limits: "Records sidewalks, not curb ramps, so ramp evidence there is OpenStreetMap and Project Sidewalk only",
   },
   {
     id: "pmr",
@@ -72,13 +86,34 @@ export default function MethodologyPage() {
   return (
     <div className="mx-auto max-w-[1100px] px-4 py-10 sm:px-6">
       <header className="max-w-3xl space-y-3">
-        <p className="eyebrow">Methodology</p>
+        <p className="eyebrow">How it works</p>
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">How AccessMap knows what it shows</h1>
-        <p className="prose-am text-lg">
-          AccessMap combines independent sources, keeps each value&apos;s origin, measures how complete the documentation is, and tests how far the
-          sources agree. This page documents each step, including results that do not flatter the data.
-        </p>
-        <nav aria-label="On this page" className="flex flex-wrap gap-x-4 gap-y-1 pt-2 text-sm">
+        <p className="prose-am text-lg">The short version first. The technical documentation below covers every step, including results that do not flatter the data.</p>
+      </header>
+
+      <section aria-labelledby="short-h" className="mt-8">
+        <h2 id="short-h" className="sr-only">
+          In short
+        </h2>
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {[
+            ["sources", "Several sources, never blended", "OpenStreetMap volunteers, city records and Project Sidewalk audits stay separate, each with its licence, date and evidence type."],
+            ["evidence", "Unknown stays unknown", "If no source records a curb or a slope, AccessMap says so. Missing data is never shown as accessible or inaccessible."],
+            ["certainty", "Sources are checked against each other", "Where they overlap, every corner gets a status: sources agree, one source only, conflicting or outdated. No invented confidence scores."],
+            ["directions", "Directions for your needs", "Your settings become rules and costs in a search over the sidewalk network. Paths are compared by what is documented, never called accessible or safe."],
+            ["live", "Beyond the detailed areas", "Elsewhere, OpenStreetMap details load as you explore, a little at a time, from a shared volunteer service."],
+            ["limits", "What the map cannot tell you", "Temporary obstacles, construction, snow, broken lifts, and anything nobody has recorded."],
+          ].map(([id, title, text]) => (
+            <li key={id}>
+              <a href={`#${id}`} className="block h-full rounded-2xl border border-rule bg-surface p-4 hover:border-ink">
+                <span className="block font-bold">{title}</span>
+                <span className="mt-1 block text-sm text-ink-2">{text}</span>
+              </a>
+            </li>
+          ))}
+        </ul>
+        <nav aria-label="Technical documentation" className="mt-8 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+          <span className="font-bold text-ink-3">Technical documentation:</span>
           {[
             ["sources", "Sources"],
             ["evidence", "Evidence model"],
@@ -86,12 +121,14 @@ export default function MethodologyPage() {
             ["crossings", "Crossings"],
             ["coverage", "Coverage"],
             ["analysis", "Area analysis"],
+            ["directions", "Directions"],
             ["journeys", "Journeys & slopes"],
             ["paths", "Trade-offs & weak links"],
             ["divide", "Neighbourhoods"],
             ["survey", "Survey planning"],
             ["search", "Search"],
             ["findings", "Experiments"],
+            ["live", "Outside the areas"],
             ["limits", "Limitations"],
             ["archive", "Research archive"],
           ].map(([id, label]) => (
@@ -100,7 +137,7 @@ export default function MethodologyPage() {
             </a>
           ))}
         </nav>
-      </header>
+      </section>
 
       <Section id="sources" title="Sources">
         <p className="prose-am">
@@ -242,6 +279,36 @@ export default function MethodologyPage() {
         </p>
       </Section>
 
+      <Section id="directions" title="Directions for your needs">
+        <ul className="prose-am list-disc space-y-2 pl-5">
+          <li>
+            <strong>Preferences become a search.</strong> &ldquo;Your needs&rdquo; (stairs, raised curbs, barriers, steepest incline, climbing,
+            unknowns, rough surfaces) are turned into rules and costs on the pedestrian graph (<code>lib/preferences.ts</code>). A strict Dijkstra
+            search forbids what you asked to avoid; if nothing fits, a relaxed search turns each rule into a large cost and the panel says which
+            rules the paths break.
+          </li>
+          <li>
+            <strong>Several kinds of candidates.</strong> Alternatives that keep the same preferences come from the iterative penalty method (edges
+            of earlier paths cost 1.6× more; a new path is kept only if it shares at most 70% of its length with the others and is at most 30% worse
+            by your own cost). The fixed comparison profiles and the multi-objective trade-offs below are added, near-duplicates (90% shared
+            length) are merged, and everything is ranked by the same preference cost (<code>lib/trip.ts</code>).
+          </li>
+          <li>
+            <strong>Plain words.</strong> Each path says time (at your pace), distance, climbing, steepest part, documented barriers and crossings
+            nobody has recorded. Street names come from the street each sidewalk runs beside (derived, never overwriting OpenStreetMap names); the
+            route overview groups the path by street and takes turns from bearings.
+          </li>
+          <li>
+            <strong>Entrances.</strong> If a step-free entrance is mapped within 80 m of the destination, the path goes there and says so; if only
+            entrances with steps are mapped, the panel warns.
+          </li>
+          <li>
+            <strong>Off the main thread.</strong> Planning runs in a Web Worker: a first answer from the fast searches, then the full list. Planning
+            a trip takes tens of milliseconds once the network is loaded.
+          </li>
+        </ul>
+      </Section>
+
       <Section id="journeys" title="Journeys and slopes">
         <JourneysMethod />
       </Section>
@@ -284,9 +351,24 @@ export default function MethodologyPage() {
         <Findings />
       </Section>
 
+      <Section id="live" title="Outside the detailed areas">
+        <p className="prose-am">
+          Outside the curated areas, AccessMap loads OpenStreetMap details as you explore at street zoom (<code>lib/live-tiles.ts</code>). The map is
+          cut into tiles of under a kilometre; tiles in view are requested from the Overpass service one at a time, at least three seconds apart,
+          never twice, and at most 60 per visit. Loaded tiles are kept on your device for seven days, so a place you have explored opens at once
+          next time. Overpass is run by volunteers and can be slow (35–45 s per dense city tile in our tests), so tiles appear one by one. You can
+          switch this off in Map details. Only OpenStreetMap is available there: nothing to cross-check it against.
+        </p>
+      </Section>
+
       <Section id="limits" title="Limitations">
         <ul className="list-disc space-y-2 pl-6 text-ink-2">
-          <li>AccessMap describes documentation. It is not a navigation aid, does not recommend routes, and does not certify that any place is accessible.</li>
+          <li>
+            AccessMap describes documentation. It is not turn-by-turn navigation and does not certify that any place or path is accessible. &ldquo;Best
+            fit for your settings&rdquo; means only that a path keeps every setting according to what is documented.
+          </li>
+          <li>Temporary conditions are not recorded anywhere AccessMap reads: construction, parked cars, snow and ice, broken lifts or closed entrances.</li>
+          <li>Slopes are estimated from terrain models, not measured on the sidewalk; short steep pieces can be missed or exaggerated.</li>
           <li>All sources are snapshots. City records carry assessment dates (DC 2016); crowd labels reflect the date of the imagery; OSM changes daily.</li>
           <li>Spatial matching between sources uses fixed radii; a few matches near busy intersections pair the wrong features.</li>
           <li>Curated regions are small and were chosen because several sources overlap there; they are not representative of their cities.</li>
