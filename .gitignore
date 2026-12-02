@@ -14,3 +14,6 @@ data/processed/*.gpkg
 .ruff_cache/
 .mypy_cache/
 *.egg-info/
+
+# Local dev server logs
+web/*.log
