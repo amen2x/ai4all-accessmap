@@ -13,7 +13,7 @@ unknown. Core surfaces:
   pedestrian graph (shortest, gentle slopes, avoid steps, only documented step-free), slope
   colouring, 3D terrain and elevation profiles.
 - Home page: "typical map vs what is documented" reveal, the "Same trip. Different needs." journey
-  demo, real destinations ("last 300 m"), and a 8-step guided tour (`/explore?tour=1`).
+  demo, real destinations ("last 300 m"), and an 8-step guided tour (`/explore?tour=1`).
 - Regions: Amsterdam ×2, Seattle, Washington DC, New York (NYC DOT measured ramps). Entrances
   (OSM `entrance=*`) come from a separate Overpass query so the main query cache is stable.
 - `/divide`: "the accessibility divide": Seattle's 13 districts compared on the city's own
