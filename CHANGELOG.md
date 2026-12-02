@@ -4,6 +4,16 @@ All notable changes to AccessMap. Dates are 2026.
 
 ## [2.1.0-dev] — unreleased (branch `feature/accessmap-v2`) — map-first, multi-source product
 
+### Refinement milestone 4 (2026-12-02): route overview and steepness
+- Route overview for the chosen path (`routeSteps` in `lib/trip.ts`): stretches grouped by
+  the street followed (derived street names), turns from the bearing change 15 m either side
+  of each junction, side streets crossed while carrying straight on folded into one step
+  ("Continue onto Broadway · crossing East Pine Street, East Pike Street"). An overview, not
+  turn-by-turn navigation. Each step can be found on the map.
+- "Steepness" map detail: the pedestrian network coloured by estimated grade from the terrain
+  model (`lib/slope.ts`), loaded only while switched on; same colours as the elevation chart.
+- Problem clusters hide while directions are open, so the route stays legible.
+
 ### Refinement milestone 3 (2026-12-02): interaction polish
 - Back and Forward step through panels (place, directions, feature, nearby list); camera
   moves never create history entries.

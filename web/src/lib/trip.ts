@@ -44,6 +44,9 @@ export interface Candidate {
   score: number;
   elevation: Array<{ d: number; z: number; lon: number; lat: number }>;
   notes: RouteNote[];
+  /** written overview of the route (see routeSteps) and the compass heading at the start */
+  steps: RouteStep[];
+  startHeading: number;
 }
 
 export interface TripResult {
@@ -238,7 +241,10 @@ export function planTrip(g: Graph, a: [number, number], b: [number, number], pre
     elevationProfile(g, route).forEach((p, i) => {
       if (p.z !== null) elevation.push({ d: p.d, z: p.z, lon: g.lon[route.nodes[i]], lat: g.lat[route.nodes[i]] });
     });
-    return { id, origin, coords: routeCoords(g, route), metrics, via: viaName(g, route), tags: [], issues: issuesFor(metrics, prefs), score: prefRouteCost(g, route, prefs), elevation, notes };
+    const coords = routeCoords(g, route);
+    const steps = routeSteps(g, route);
+    const startHeading = coords.length > 1 ? bearing(coords[0], along(coords, 15)) : 0;
+    return { id, origin, coords, metrics, via: viaName(g, route), tags: [], issues: issuesFor(metrics, prefs), score: prefRouteCost(g, route, prefs), elevation, notes, steps, startHeading };
   });
 
   // Paths that keep to the person's preferences first, then by their preference cost.
@@ -268,3 +274,153 @@ export const TAG_LABEL: Record<Tag, string> = {
   fewest_unknowns: "Fewest unknowns",
   fewest_barriers: "Fewest documented barriers",
 };
+
+// ------------------------------------------------------------------ route overview
+
+export type Turn = "start" | "straight" | "slight_left" | "left" | "sharp_left" | "slight_right" | "right" | "sharp_right";
+
+export interface RouteStep {
+  /** street followed in this stretch (derived or OSM name), or null when unnamed */
+  name: string | null;
+  /** what the stretch mostly is: crossing a street, stairs, or a path */
+  kind: "walk" | "crossing" | "stairs" | "path";
+  turn: Turn;
+  lengthM: number;
+  atM: number;
+  lon: number;
+  lat: number;
+  /** streets crossed while carrying straight on along this one */
+  crosses?: string[];
+  /** the previous walking stretch followed a different street */
+  newStreet?: boolean;
+}
+
+const toRad = (d: number) => (d * Math.PI) / 180;
+/** Initial bearing from a to b in degrees (0 = north, clockwise). */
+export function bearing(a: number[], b: number[]): number {
+  const [l1, p1, l2, p2] = [toRad(a[0]), toRad(a[1]), toRad(b[0]), toRad(b[1])];
+  const y = Math.sin(l2 - l1) * Math.cos(p2);
+  const x = Math.cos(p1) * Math.sin(p2) - Math.sin(p1) * Math.cos(p2) * Math.cos(l2 - l1);
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}
+
+/** Turn between two bearings: signed change in (-180, 180], right positive. */
+export function turnOf(from: number, to: number): Turn {
+  const d = ((to - from + 540) % 360) - 180;
+  const a = Math.abs(d);
+  if (a < 25) return "straight";
+  const side = d > 0 ? "right" : "left";
+  if (a < 60) return `slight_${side}` as Turn;
+  if (a < 135) return side as Turn;
+  return `sharp_${side}` as Turn;
+}
+
+/** A point `m` metres into a polyline, and the bearing there (looking `look` metres ahead or back). */
+function along(coords: number[][], m: number): number[] {
+  let acc = 0;
+  for (let i = 1; i < coords.length; i++) {
+    const seg = distanceM(coords[i - 1][0], coords[i - 1][1], coords[i][0], coords[i][1]);
+    if (acc + seg >= m) {
+      const t = seg ? (m - acc) / seg : 0;
+      return [coords[i - 1][0] + t * (coords[i][0] - coords[i - 1][0]), coords[i - 1][1] + t * (coords[i][1] - coords[i - 1][1])];
+    }
+    acc += seg;
+  }
+  return coords[coords.length - 1];
+}
+
+/**
+ * A short written overview of a route: consecutive edges grouped by the street they follow,
+ * very short stretches (< MIN_STEP_M) folded into their neighbours, and the turn between
+ * stretches taken from the bearings 15 m either side of the junction. An overview, not
+ * turn-by-turn navigation.
+ */
+export function routeSteps(g: Graph, r: Route, minStepM = 25): RouteStep[] {
+  const E = g.file.edges;
+  const streets = g.file.vocab.street;
+  type Run = { name: string | null; kind: RouteStep["kind"]; edges: Array<{ edge: number; dir: number }>; lengthM: number };
+  const runs: Run[] = [];
+  for (const step of r.edges) {
+    const e = step.edge;
+    const s = E.street?.[e] ?? -1;
+    const name = (s >= 0 ? streets?.[s] : null) ?? E.name[e] ?? null;
+    const k = g.kind[e];
+    const kind: RouteStep["kind"] = k === "crossing" ? "crossing" : k === "steps" ? "stairs" : k === "footway" || k === "path" ? "path" : "walk";
+    const L = E.length_dm[e] / 10;
+    const last = runs[runs.length - 1];
+    // A crossing takes the name of the street it crosses; keep it as its own step.
+    if (last && last.kind === kind && last.name === name) {
+      last.edges.push(step);
+      last.lengthM += L;
+    } else runs.push({ name, kind, edges: [step], lengthM: L });
+  }
+  // Fold short unnamed or same-street fragments into the previous stretch (but keep stairs and crossings).
+  const merged: Run[] = [];
+  for (const run of runs) {
+    const prev = merged[merged.length - 1];
+    const short = run.lengthM < minStepM && run.kind !== "stairs" && run.kind !== "crossing";
+    if (prev && (short || (prev.name === run.name && prev.kind === run.kind))) {
+      prev.edges.push(...run.edges);
+      prev.lengthM += run.lengthM;
+    } else merged.push({ ...run, edges: [...run.edges] });
+  }
+  const out: RouteStep[] = [];
+  let at = 0;
+  let prevCoords: number[][] | null = null;
+  for (const run of merged) {
+    const coords = routeCoords(g, { profile: "shortest", cost: 0, nodes: [], edges: run.edges });
+    let turn: Turn = "start";
+    if (prevCoords && coords.length > 1) {
+      const before = along([...prevCoords].reverse(), Math.min(15, run.lengthM));
+      const end = prevCoords[prevCoords.length - 1];
+      const after = along(coords, Math.min(15, run.lengthM));
+      turn = turnOf(bearing(before, end), bearing(coords[0], after));
+    }
+    out.push({ name: run.name, kind: run.kind, turn, lengthM: run.lengthM, atM: at, lon: coords[0]?.[0] ?? 0, lat: coords[0]?.[1] ?? 0 });
+    at += run.lengthM;
+    prevCoords = coords;
+  }
+  // Fold "cross a side street, carry straight on along the same street" into one step.
+  const folded: RouteStep[] = [];
+  for (let i = 0; i < out.length; i++) {
+    const s = out[i];
+    const last = folded[folded.length - 1];
+    const next = out[i + 1];
+    if (s.kind === "crossing" && last && last.kind === "walk" && last.name && next && next.kind === "walk" && next.name === last.name && (next.turn === "straight" || next.turn.startsWith("slight"))) {
+      last.lengthM += s.lengthM + next.lengthM;
+      last.crosses = [...(last.crosses ?? []), ...(s.name ? [s.name] : [])];
+      i++;
+      continue;
+    }
+    folded.push({ ...s });
+  }
+  let walked: string | null = null;
+  for (const s of folded) {
+    if (s.kind !== "walk") continue;
+    s.newStreet = s.name !== walked;
+    walked = s.name;
+  }
+  return folded;
+}
+
+const TURN_TEXT: Record<Turn, string> = {
+  start: "Start",
+  straight: "Continue",
+  slight_left: "Bear left",
+  left: "Turn left",
+  sharp_left: "Turn sharply left",
+  slight_right: "Bear right",
+  right: "Turn right",
+  sharp_right: "Turn sharply right",
+};
+const COMPASS = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"];
+
+/** "Turn left onto East Pine Street", "Cross Broadway", "Take the stairs". */
+export function stepText(s: RouteStep, headingDeg?: number): string {
+  if (s.kind === "crossing") return s.name ? `Cross ${s.name}` : "Cross the street";
+  if (s.kind === "stairs") return "Take the stairs";
+  const where = s.name ? (s.turn === "start" ? `along ${s.name}` : `onto ${s.name}`) : s.kind === "path" ? "along the path" : "along the sidewalk";
+  if (s.turn === "start") return `Head ${headingDeg === undefined ? "" : `${COMPASS[Math.round(headingDeg / 45) % 8]} `}${where}`;
+  if (s.turn === "straight") return s.name ? `Continue ${s.newStreet ? "onto" : "on"} ${s.name}` : "Continue";
+  return `${TURN_TEXT[s.turn]} ${where}`;
+}

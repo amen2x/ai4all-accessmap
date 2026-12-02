@@ -17,6 +17,7 @@ import {
   PS_LEGEND,
   RAMP_LEGEND,
   SIDEWALK_LEGEND,
+  SLOPE_LEGEND,
   SURVEY_LEGEND,
   WEAK_LEGEND,
   type LayerKey,
@@ -27,6 +28,7 @@ import { IChevronDown, IClose, ILayers } from "./icons";
 
 export const LEGENDS: Partial<Record<LayerKey, LegendItem[]>> = {
   paths: pathLegend("kind"),
+  slope: SLOPE_LEGEND,
   survey: SURVEY_LEGEND,
   disagree: DISAGREE_LEGEND,
   entrances: ENTRANCE_LEGEND,
@@ -49,6 +51,7 @@ export const LAYER_GROUPS: Array<{ title: string; items: Array<{ key: LayerKey; 
     title: "On the street",
     items: [
       { key: "paths", label: "Sidewalks & paths", hint: "Stairs in red; streets without a mapped sidewalk dashed" },
+      { key: "slope", label: "Steepness", hint: "Sidewalks coloured by estimated slope" },
       { key: "crossings", label: "Crossings", hint: "Whether the curbs are step-free, raised or unknown" },
       { key: "barriers", label: "Barriers", hint: "Bollards, gates and similar obstacles" },
       { key: "entrances", label: "Entrances", hint: "Steps and doors at building entrances, where mapped" },

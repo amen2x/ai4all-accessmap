@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { DEFAULT_PREFS, describePrefs, parsePrefs, prefEdgeCost, prefPath, prefRouteCost, presetOf, PRESETS, snapPrefs, type MobilityPrefs } from "./preferences";
 import { buildGraph, routeMetrics, shortestPath, snapAllowed, type Graph, type GraphFile } from "./routing";
-import { ALT, overlap, penaltyAlternatives, planTrip, routeNotes } from "./trip";
+import { ALT, bearing, overlap, penaltyAlternatives, planTrip, routeNotes, stepText, turnOf } from "./trip";
 
 const g: Graph = buildGraph(JSON.parse(readFileSync(path.join(process.cwd(), "public", "data", "regions", "seattle-capitol-hill", "graph.json"), "utf-8")) as GraphFile);
 
@@ -159,5 +159,37 @@ describe("helpers", () => {
     const v = snapPrefs(g, A[0], A[1], p);
     expect(g.nodeKerb[v]).not.toBe("raised");
     expect(g.file.nodes.barrier[v]).not.toBe(1);
+  });
+});
+
+describe("route overview", () => {
+  it("bearings and turns", () => {
+    expect(bearing([0, 0], [0, 1])).toBeCloseTo(0, 5);
+    expect(bearing([0, 0], [1, 0])).toBeCloseTo(90, 5);
+    expect(turnOf(0, 90)).toBe("right");
+    expect(turnOf(0, 270)).toBe("left");
+    expect(turnOf(350, 10)).toBe("straight");
+    expect(turnOf(0, 40)).toBe("slight_right");
+    expect(turnOf(0, 200)).toBe("sharp_left");
+  });
+
+  it("covers the whole route in order, with named streets and crossings", () => {
+    const res = planTrip(g, A, B, MANUAL);
+    for (const c of res.candidates) {
+      const total = c.steps.reduce((s, x) => s + x.lengthM, 0);
+      expect(total).toBeCloseTo(c.metrics.length_m, 3);
+      expect(c.steps[0].turn).toBe("start");
+      for (let i = 1; i < c.steps.length; i++) expect(c.steps[i].atM).toBeGreaterThan(c.steps[i - 1].atM);
+      expect(c.steps.some((s) => s.name)).toBe(true);
+      expect(stepText(c.steps[0], c.startHeading)).toMatch(/^Head (north|northeast|east|southeast|south|southwest|west|northwest) /);
+    }
+  });
+
+  it("words steps plainly", () => {
+    const base = { lengthM: 50, atM: 0, lon: 0, lat: 0 };
+    expect(stepText({ ...base, name: "Broadway", kind: "walk", turn: "left" })).toBe("Turn left onto Broadway");
+    expect(stepText({ ...base, name: "East Pine Street", kind: "crossing", turn: "straight" })).toBe("Cross East Pine Street");
+    expect(stepText({ ...base, name: null, kind: "stairs", turn: "right" })).toBe("Take the stairs");
+    expect(stepText({ ...base, name: "Broadway", kind: "walk", turn: "straight" })).toBe("Continue on Broadway");
   });
 });

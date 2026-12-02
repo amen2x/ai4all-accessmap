@@ -24,7 +24,7 @@ export const C = {
   violet: "#6b5b95",
 } as const;
 
-export type LayerKey = "weak" | "evidence" | "entrances" | "disagree" | "survey" | "coverage" | "paths" | "crossings" | "kerbs" | "barriers" | "places" | "ps" | "psStreets" | "ramps" | "sidewalks" | "pmr";
+export type LayerKey = "slope" | "weak" | "evidence" | "entrances" | "disagree" | "survey" | "coverage" | "paths" | "crossings" | "kerbs" | "barriers" | "places" | "ps" | "psStreets" | "ramps" | "sidewalks" | "pmr";
 
 export interface LegendItem {
   label: string;
@@ -47,6 +47,7 @@ export const LAYERS: LayerDef[] = [
   { key: "disagree", file: "disagreements", label: "Sources disagree", group: "Analysis", description: "Corners where the city inventory, OpenStreetMap and Project Sidewalk contradict each other about the ramp. Worth checking on the ground.", defaultOn: false },
   { key: "survey", file: "survey_targets", label: "Survey priorities", group: "Analysis", description: "Unknown crossings, kerbs and streets that the most sample trips between real places depend on. Bigger = more trips.", defaultOn: false },
   { key: "coverage", file: "coverage", label: "Documentation coverage", group: "Analysis", description: "Share of crossings, path length and places that carry accessibility tags in OpenStreetMap, per hexagon (~0.1 km²).", defaultOn: false },
+  { key: "slope", file: "graph", label: "Steepness", group: "OpenStreetMap", description: "Sidewalks and paths coloured by estimated slope (terrain model; approximate).", defaultOn: false },
   { key: "paths", file: "osm_paths", label: "Sidewalks & paths", group: "OpenStreetMap", description: "Pedestrian ways mapped in OpenStreetMap.", defaultOn: true },
   { key: "crossings", file: "osm_points", label: "Crossings (kerb evidence)", group: "OpenStreetMap", description: "Each crossing combines kerb tags on the crossing, its end nodes, or kerbs within 12 m.", defaultOn: true },
   { key: "kerbs", file: "osm_points", label: "Kerbs", group: "OpenStreetMap", description: "Individually mapped kerbs.", defaultOn: false },
@@ -217,6 +218,17 @@ export const EVIDENCE_COLORS: Record<string, string> = {
   outdated: "#9a6a12",
   unknown: "#8f949b",
 };
+
+/** Estimated grade bins (flat to steep); the same colours as the elevation chart. */
+export const SLOPE_BINS: Array<[number, string, string]> = [
+  [0.02, "#cfd8c4", "Under 2%"],
+  [0.05, "#e9cf6b", "2–5%"],
+  [0.08, "#e5953d", "5–8% (ramp-steep)"],
+  [0.12, "#c8502c", "8–12%"],
+  [Infinity, "#7d1f45", "Over 12%"],
+];
+export const SLOPE_LEGEND: LegendItem[] = SLOPE_BINS.map(([, color, label]) => ({ label, color, shape: "line" as const }));
+export const slopeColor: ExpressionSpecification = ["step", ["get", "grade"], SLOPE_BINS[0][1], 0.02, SLOPE_BINS[1][1], 0.05, SLOPE_BINS[2][1], 0.08, SLOPE_BINS[3][1], 0.12, SLOPE_BINS[4][1]];
 
 export const WEAK_LEGEND: LegendItem[] = [
   { label: "Critical link: losing it cuts off 200 m or more", color: C.ink, shape: "dot" },

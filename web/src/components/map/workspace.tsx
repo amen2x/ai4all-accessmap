@@ -208,6 +208,20 @@ function WorkspaceReady({ index }: { index: RegionsIndex }) {
   const tripKey = s.dir && s.from && s.to ? JSON.stringify([s.from.lon, s.from.lat, s.to.lon, s.to.lat, { ...prefs, pace: null }]) : null;
   const planning = !!tripKey && (trip.status === "idle" || trip.status === "loading" || (trip.status === "ready" && trip.key !== tripKey));
   const regionData = useRegionData(region, wanted, enabled.has("pmr"), planning);
+
+  // Steepness map detail: the area's pedestrian graph, loaded only while the layer is on.
+  const [slope, setSlope] = useState<{ regionId: string; fc: GeoJSON.FeatureCollection } | null>(null);
+  const slopeRegion = enabled.has("slope") && region ? region.id : null;
+  useEffect(() => {
+    if (!slopeRegion) return;
+    let cancelled = false;
+    Promise.all([import("@/lib/routing"), import("@/lib/slope")])
+      .then(([{ loadGraph }, { slopeGeoJson }]) => loadGraph(slopeRegion).then((g) => !cancelled && setSlope({ regionId: slopeRegion, fc: slopeGeoJson(g) })))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [slopeRegion]);
   // Outside the curated areas: OpenStreetMap tiles, loaded as people explore (lib/live-tiles),
   // plus the tiles around a place when someone explicitly asks for them.
   const liveForce = useMemo(() => (s.live ? tilesForCircle(s.live[0], s.live[1], 500) : []), [s.live]);
@@ -383,6 +397,7 @@ function WorkspaceReady({ index }: { index: RegionsIndex }) {
   const toggleLayer = (k: LayerKey) => update({ layers: enabled.has(k) ? s.layers.filter((x) => x !== k) : [...s.layers, k] });
   const available = (k: LayerKey) => {
     if (!region) return hasLive ? ["paths", "crossings", "kerbs", "barriers", "places"].includes(k) : false;
+    if (k === "slope") return true; // every curated area has a pedestrian graph with elevation
     const file = LAYERS.find((l) => l.key === k)!.file;
     return file === "pmr" ? region.sources.includes("pmr") : region.files.includes(file);
   };
@@ -593,6 +608,8 @@ function WorkspaceReady({ index }: { index: RegionsIndex }) {
             routes={routes}
             notes={notes}
             results={s.cat && !s.place && !s.dir && hits ? hits : undefined}
+            slope={slopeRegion && slope?.regionId === slopeRegion ? slope.fc : null}
+            showClusters={!s.dir}
             hover={hover}
             pins={pins}
             padding={mapPadding}

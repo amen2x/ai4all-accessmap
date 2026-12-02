@@ -6,7 +6,7 @@ import { ElevationChart } from "@/components/journey/elevation-profile";
 import { TRIP_PRESETS } from "@/lib/destinations";
 import { describePrefs, PACE_MPS, type MobilityPrefs } from "@/lib/preferences";
 import type { RegionMeta } from "@/lib/regions";
-import { TAG_LABEL, type Candidate, type NoteKind, type RouteNote, type TripResult } from "@/lib/trip";
+import { stepText, TAG_LABEL, type Candidate, type NoteKind, type RouteNote, type RouteStep, type TripResult } from "@/lib/trip";
 import type { Place } from "@/lib/workspace-state";
 
 import { IBack, IChevronDown, IInfo, IPin, ISliders, IStairs, ISwap, IWarning, IWheel } from "./icons";
@@ -324,6 +324,7 @@ function RouteDetail({ c, onHover, onFocus }: { c: Candidate; onHover: (p: [numb
           />
         </div>
       )}
+      {c.steps.length > 1 && <RouteOverview c={c} onFocus={onFocus} onHover={onHover} />}
       <div>
         <h3 className="text-sm font-bold">Along this path</h3>
         {groups.length === 0 ? (
@@ -365,6 +366,76 @@ function RouteDetail({ c, onHover, onFocus }: { c: Candidate; onHover: (p: [numb
         )}
       </div>
     </section>
+  );
+}
+
+const TURN_ANGLE: Record<string, number> = { straight: 0, slight_left: -45, left: -90, sharp_left: -135, slight_right: 45, right: 90, sharp_right: 135 };
+
+function StepIcon({ s }: { s: RouteStep }) {
+  const box = "flex h-7 w-7 shrink-0 items-center justify-center rounded-full";
+  if (s.turn === "start") return <span className={`${box} border-[3px] border-ink bg-white`} aria-hidden="true" />;
+  if (s.kind === "stairs")
+    return (
+      <span className={`${box} bg-fails text-white`} aria-hidden="true">
+        <IStairs className="h-4 w-4" />
+      </span>
+    );
+  if (s.kind === "crossing")
+    return (
+      <span className={`${box} bg-sunken`} aria-hidden="true">
+        <svg viewBox="0 0 16 16" className="h-4 w-4">
+          {[3, 6.5, 10].map((x) => (
+            <rect key={x} x={x} y="3" width="2.2" height="10" rx="0.6" fill="currentColor" />
+          ))}
+        </svg>
+      </span>
+    );
+  return (
+    <span className={`${box} bg-sunken`} aria-hidden="true">
+      <svg viewBox="0 0 24 24" className="h-4 w-4" style={{ transform: `rotate(${TURN_ANGLE[s.turn] ?? 0}deg)` }}>
+        <path d="M12 20V5M6 11l6-6 6 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </span>
+  );
+}
+
+/** A written overview of the chosen path (not turn-by-turn navigation). */
+function RouteOverview({ c, onFocus, onHover }: { c: Candidate; onFocus: (lon: number, lat: number) => void; onHover: (p: [number, number] | null) => void }) {
+  const [all, setAll] = useState(false);
+  const steps = all ? c.steps : c.steps.slice(0, 6);
+  return (
+    <div>
+      <h3 className="text-sm font-bold">Route overview</h3>
+      <ol className="mt-1">
+        {steps.map((s, i) => (
+          <li key={i}>
+            <button
+              type="button"
+              className="flex w-full items-start gap-2.5 rounded-lg px-1 py-1.5 text-left hover:bg-sunken"
+              onClick={() => onFocus(s.lon, s.lat)}
+              onMouseEnter={() => onHover([s.lon, s.lat])}
+              onMouseLeave={() => onHover(null)}
+              onFocus={() => onHover([s.lon, s.lat])}
+              onBlur={() => onHover(null)}
+            >
+              <StepIcon s={s} />
+              <span className="min-w-0 flex-1 text-sm">
+                <span className="block">{stepText(s, c.startHeading)}</span>
+                <span className="block text-xs text-ink-3">
+                  {fmtM(s.lengthM)}
+                  {s.crosses?.length ? ` · crossing ${s.crosses.join(", ")}` : ""}
+                </span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
+      {c.steps.length > 6 && (
+        <button type="button" onClick={() => setAll((v) => !v)} className="mt-0.5 rounded-lg px-1 py-1 text-sm font-bold text-brand hover:bg-sunken">
+          {all ? "Show less" : `Show all ${c.steps.length} steps`}
+        </button>
+      )}
+    </div>
   );
 }
 

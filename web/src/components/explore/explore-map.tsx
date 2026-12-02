@@ -19,6 +19,7 @@ import {
   psColor,
   rampColor,
   sidewalkColor,
+  slopeColor,
   steepRamp,
   EVIDENCE_COLORS,
   type LayerKey,
@@ -52,6 +53,10 @@ export interface ExploreMapProps {
   routes?: Array<{ id: string; coords: number[][]; selected: boolean }>;
   /** Points of interest along the selected path (stairs, unknown crossings, steep stretches...). */
   notes?: Array<{ kind: string; lon: number; lat: number }>;
+  /** Show clustered problems at city zoom (default true; directions hide them to keep the route legible). */
+  showClusters?: boolean;
+  /** Estimated slope of the pedestrian network (graph edges with a grade). */
+  slope?: GeoJSON.FeatureCollection | null;
   /** Results of a nearby category search. */
   results?: Array<{ lon: number; lat: number }>;
   /** One highlighted point (elevation-profile hover, a focused note). */
@@ -103,6 +108,7 @@ const INTERACTIVE: Record<string, LayerKey> = {
 };
 
 const SOURCE_OF: Record<LayerKey, string> = {
+  slope: "slope",
   weak: "weak_links",
   evidence: "evidence",
   entrances: "osm_points",
@@ -187,6 +193,7 @@ export function layerSpecs(): LayerSpecification[] {
     { id: "x-pmr-dash", type: "line", source: "pmr", filter: ["==", PMR_STATUS, "unknown"], paint: { "line-color": C.unknown, "line-width": lw(2.2), "line-dasharray": [2, 1.5] } },
     { id: "x-paths", type: "line", source: "osm_paths", paint: { "line-color": C.ink2, "line-width": lw(2.2), "line-opacity": PATH_OPACITY } },
     { id: "x-paths-dash", type: "line", source: "osm_paths", paint: { "line-color": C.unknown, "line-width": lw(2.2), "line-dasharray": [1.6, 1.4], "line-opacity": PATH_OPACITY } },
+    { id: "x-slope", type: "line", source: "slope", layout: { "line-cap": "round" }, paint: { "line-color": slopeColor, "line-width": lw(4) } },
     { id: "x-ramps", type: "circle", minzoom: 13.5, source: "ramps", paint: { "circle-radius": radius(4), "circle-color": rampColor, "circle-stroke-color": ["case", ["==", ["get", "presence"], "missing"], C.paper, C.bad], "circle-stroke-width": ["case", ["in", ["get", "condition"], ["literal", ["poor", "very_poor", "non_compliant"]]], 2, steepRamp, 2, ["==", ["get", "presence"], "missing"], 1.2, 0] } },
     { id: "x-kerbs", type: "circle", minzoom: 15, source: "osm_points", filter: kindFilter("kerb"), paint: { "circle-radius": radius(3), "circle-color": kerbColor, "circle-stroke-color": C.paper, "circle-stroke-width": 0.8 } },
     { id: "x-crossings", type: "circle", minzoom: ISSUE_ZOOM, source: "osm_points", filter: kindFilter("crossing"), paint: { "circle-radius": CROSSING_RADIUS, "circle-color": ["case", ["==", ["get", "kerb_status"], "undocumented"], C.paper, crossingColor], "circle-opacity": ["case", ["==", ["get", "kerb_status"], "step_free"], 0.8, 1], "circle-stroke-color": ["case", ["==", ["get", "kerb_status"], "undocumented"], C.unknown, C.paper], "circle-stroke-width": ["case", ["==", ["get", "kerb_status"], "undocumented"], 1.6, ["==", ["get", "kerb_status"], "raised"], 1.6, 0.8] } },
@@ -227,6 +234,7 @@ const VISIBILITY: Record<string, LayerKey | "always"> = {
   "x-pmr-dash": "pmr",
   "x-paths": "paths",
   "x-paths-dash": "paths",
+  "x-slope": "slope",
   "x-ramps": "ramps",
   "x-kerbs": "kerbs",
   "x-crossings": "crossings",
@@ -243,7 +251,7 @@ const VISIBILITY: Record<string, LayerKey | "always"> = {
   "x-disagree": "disagree",
 };
 
-const SOURCES = ["results", "issues", "routes", "notes", "hover", "regions", "weak_links", "evidence", "disagreements", "survey_targets", "coverage", "ps_streets", "sidewalks", "pmr", "osm_paths", "ramps", "osm_points", "ps_labels", "circles", "selection"];
+const SOURCES = ["slope", "results", "issues", "routes", "notes", "hover", "regions", "weak_links", "evidence", "disagreements", "survey_targets", "coverage", "ps_streets", "sidewalks", "pmr", "osm_paths", "ramps", "osm_points", "ps_labels", "circles", "selection"];
 
 export function ExploreMap(props: ExploreMapProps) {
   const container = useRef<HTMLDivElement>(null);
@@ -487,7 +495,7 @@ export function ExploreMap(props: ExploreMapProps) {
     if (!ready || !map) return;
     for (const [id, key] of Object.entries(VISIBILITY)) {
       if (!map.getLayer(id)) continue; // optional layers (e.g. cluster counts need basemap glyphs)
-      const on = key === "always" || props.enabled.has(key);
+      const on = (key === "always" || props.enabled.has(key)) && !(id.startsWith("x-issues") && props.showClusters === false);
       map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
     }
     const mode = props.pathColorMode;
@@ -497,7 +505,7 @@ export function ExploreMap(props: ExploreMapProps) {
     map.setPaintProperty("x-paths", "line-color", pathColor(mode));
     map.setPaintProperty("x-paths-dash", "line-color", mode === "kind" ? C.bad : C.unknown);
     map.setPaintProperty("x-paths", "line-width", mode === "kind" ? zoomScaled([0.4, 1, 2.6], PATH_KIND_WIDTH) : lw(2.6));
-  }, [ready, props.enabled, props.pathColorMode]);
+  }, [ready, props.enabled, props.pathColorMode, props.showClusters]);
 
   // Selection highlight.
   useEffect(() => {
@@ -527,6 +535,10 @@ export function ExploreMap(props: ExploreMapProps) {
     if (!ready) return;
     setData("notes", { type: "FeatureCollection", features: (props.notes ?? []).map((n) => ({ type: "Feature", properties: { kind: n.kind }, geometry: { type: "Point", coordinates: [n.lon, n.lat] } })) });
   }, [ready, props.notes]);
+  useEffect(() => {
+    if (!ready) return;
+    setData("slope", props.slope ?? EMPTY);
+  }, [ready, props.slope]);
   useEffect(() => {
     if (!ready) return;
     setData("results", { type: "FeatureCollection", features: (props.results ?? []).map((r, i) => ({ type: "Feature", properties: { i }, geometry: { type: "Point", coordinates: [r.lon, r.lat] } })) });
