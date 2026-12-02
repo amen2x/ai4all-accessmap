@@ -10,7 +10,7 @@
  *    one request per second, with results cached for the session.
  */
 
-import { BM25Index, normalize, reciprocalRankFusion, TrigramIndex, topK } from "./search";
+import { BM25Index, normalize, reciprocalRankFusion, TrigramIndex, tokens, topK } from "./search";
 import type { DecodedLayer } from "./layers";
 
 export type GazKind = "place" | "street" | "poi" | "address";
@@ -108,16 +108,56 @@ export function categoryWords(detail: string | null): string {
 /** Search text for an entry: name plus postcode (addresses) or category words (places). */
 const docText = (e: GazEntry) => `${e.name} ${e.kind === "address" && e.detail ? e.detail : e.kind === "poi" ? categoryWords(e.detail) : ""}`;
 
+/** Bonus for a type-ahead match: larger than any fused fuzzy score, so complete-word matches lead. */
+const TYPEAHEAD_BONUS = 0.06;
+
 export class Gazetteer {
   private tri: TrigramIndex;
   private bm: BM25Index;
   private norm: string[];
+  /** word -> entries containing it, and the sorted vocabulary for prefix lookups (type-ahead) */
+  private posting = new Map<string, number[]>();
+  private vocab: string[];
+  private nTokens: number[];
 
   constructor(readonly entries: GazEntry[]) {
     const docs = entries.map(docText);
     this.tri = new TrigramIndex(docs);
     this.bm = new BM25Index(docs);
     this.norm = docs.map((d) => normalize(d));
+    this.nTokens = entries.map((e, i) => {
+      const nameToks = tokens(e.name);
+      for (const t of new Set(tokens(docs[i]))) {
+        const list = this.posting.get(t);
+        if (list) list.push(i);
+        else this.posting.set(t, [i]);
+      }
+      return nameToks.length;
+    });
+    this.vocab = [...this.posting.keys()].sort();
+  }
+
+  /**
+   * Entries containing every typed word, the last one possibly unfinished ("capitol hill libr").
+   * Earlier words also match as prefixes, so abbreviating any word still works.
+   */
+  private typeahead(qToks: string[]): Set<number> {
+    let out = new Set<number>();
+    qToks.forEach((t, n) => {
+      if (n > 0 && !out.size) return;
+      const ids = new Set<number>();
+      // Binary search for the first vocabulary word >= t, then walk the words starting with t.
+      let lo = 0;
+      let hi = this.vocab.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (this.vocab[mid] < t) lo = mid + 1;
+        else hi = mid;
+      }
+      for (let i = lo; i < this.vocab.length && this.vocab[i].startsWith(t); i++) for (const id of this.posting.get(this.vocab[i])!) ids.add(id);
+      out = n === 0 ? ids : new Set([...out].filter((id) => ids.has(id)));
+    });
+    return out;
   }
 
   search(query: string, k = 8): LocationResult[] {
@@ -126,13 +166,20 @@ export class Gazetteer {
     const tri = this.tri.scores(query);
     const bm = this.bm.scores(query);
     const fused = reciprocalRankFusion([topK(tri, 60, 0), topK(bm, 60, 0)]);
+    const qToks = tokens(query);
+    const typed = qToks.length && qToks.join("").length >= 2 ? this.typeahead(qToks) : new Set<number>();
+    // Type-ahead hits join the candidates even when the fuzzy shortlist missed them; cap the work.
+    if (typed.size <= 400) for (const id of typed) if (!fused.has(id)) fused.set(id, 0);
     const qNums = numbers(qn);
     return [...fused.entries()]
       .map(([id, rrf]) => {
         const e = this.entries[id];
-        const match = classify(qn, qNums, this.norm[id], e.kind, tri[id]);
+        let match = classify(qn, qNums, this.norm[id], e.kind, tri[id]);
         const penalty = match === "different_number" ? 0.02 : 0;
-        return { ...e, score: rrf + KIND_PRIOR[e.kind] * tri[id] - penalty, match, id };
+        // Fewer extra words in the name = closer to what was typed.
+        const ta = typed.has(id) ? TYPEAHEAD_BONUS * (0.7 + 0.3 * Math.min(1, qToks.length / Math.max(1, this.nTokens[id]))) : 0;
+        if (ta && match === "partial") match = "strong";
+        return { ...e, score: rrf + KIND_PRIOR[e.kind] * tri[id] + ta - penalty, match, id };
       })
       .sort((a, b) => b.score - a.score || a.id - b.id)
       .slice(0, k);

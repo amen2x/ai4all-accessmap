@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from accessmap import schema as S
+from accessmap import street_names as SN
 from accessmap.coverage import haversine_m
 from accessmap.sources import osm
 
@@ -548,6 +549,17 @@ def build(
             prev = qq
         lines.append(flat)
 
+    # Derived street names (``accessmap.street_names``): only for edges without an OSM name.
+    street = SN.assign(
+        [ed.coords for ed in edges],
+        [ed.way.kind for ed in edges],
+        [ed.way.tags.get("name") for ed in edges],
+        SN.named_streets(elements),
+    )
+    # Names repeat along a street, so edges store an index into vocab.street (-1 = none).
+    street_vocab = sorted({m.name for m in street if m})
+    street_index = {name: i for i, name in enumerate(street_vocab)}
+
     def width_cm(tags):
         m = S.parse_length_m(tags.get("width") or tags.get("est_width"))
         return None if m is None else int(round(m * 100))
@@ -566,6 +578,7 @@ def build(
             "surface_class": S.SURFACE_CLASSES,
             "edge_kerb": EDGE_KERB,
             "node_kerb": NODE_KERB,
+            "street": street_vocab,
         },
         "nodes": {
             "lon": [q(pos[nid][0]) for nid in node_ids],
@@ -597,6 +610,10 @@ def build(
             ],
             "ramp": [ramp(ed) for ed in edges],
             "name": [ed.way.tags.get("name") for ed in edges],
+            # Derived street the edge runs alongside (crossings: the street crossed), as an index
+            # into vocab.street; -1 where the edge has an OSM name or no street qualifies.
+            # Not used for routing.
+            "street": [street_index[m.name] if m else -1 for m in street],
             "osm": [ed.way.osm for ed in edges],
             # 1 = synthetic crossing connector (crossing mapped only as a node on the road)
             "synthetic": [int(ed.way.synthetic) for ed in edges],
@@ -609,5 +626,6 @@ def build(
         "largest_component_share_without_connectors": comp_without["largest_share"],
         "connectors": conn_stats,
         "samples": {i: ed.samples for i, ed in enumerate(edges) if ed.samples},
+        "street_matches": street,
     }
     return out, stats

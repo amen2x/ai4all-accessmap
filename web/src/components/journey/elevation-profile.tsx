@@ -5,7 +5,7 @@ import { useId, useState } from "react";
 import type { Graph, Route } from "@/lib/routing";
 import { elevationProfile } from "@/lib/routing";
 
-/** Same slope bins as the map (journey-map GRADE_BINS), so colours mean the same thing everywhere. */
+/** Slope bins (flat to steep): the same colours wherever slope is shown. */
 const BINS: Array<[number, string]> = [
   [0.02, "#cfd8c4"],
   [0.05, "#e9cf6b"],
@@ -40,16 +40,20 @@ export function ElevationProfile({
   label: string;
   onPoint?: (p: ProfilePoint | null) => void;
 }) {
-  const [active, setActive] = useState<number | null>(null);
-  const descId = useId();
-  const raw = elevationProfile(g, route);
   const pts: ProfilePoint[] = [];
-  raw.forEach((p, i) => {
+  elevationProfile(g, route).forEach((p, i) => {
     if (p.z !== null) pts.push({ d: p.d, z: p.z, lon: g.lon[route.nodes[i]], lat: g.lat[route.nodes[i]] });
   });
+  return <ElevationChart points={pts} color={color} label={label} onPoint={onPoint} />;
+}
+
+/** The chart itself, from precomputed points (e.g. a trip planned in a worker). */
+export function ElevationChart({ points: pts, color, label, onPoint, height = 160 }: { points: ProfilePoint[]; color: string; label: string; onPoint?: (p: ProfilePoint | null) => void; height?: number }) {
+  const [active, setActive] = useState<number | null>(null);
+  const descId = useId();
   if (pts.length < 2) return <p className="text-sm text-ink-3">No elevation data for this route.</p>;
   const W = 560;
-  const H = 160;
+  const H = height;
   const pad = { l: 40, r: 10, t: 12, b: 24 };
   const maxD = pts[pts.length - 1].d || 1;
   let lo = Math.min(...pts.map((p) => p.z));

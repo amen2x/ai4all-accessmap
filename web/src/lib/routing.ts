@@ -21,7 +21,7 @@ export interface GraphFile {
   region: string;
   coord_scale: number;
   source: { osm: Record<string, unknown>; elevation: { name: string; url: string; licence: string; attribution: string; zoom?: number; note: string; resolution_m?: number; sample_step_m?: number; short_edge_m?: number; buffer_m?: number; fallback?: string; fallback_share?: number } };
-  vocab: { kind: string[]; surface_class: string[]; edge_kerb: string[]; node_kerb: string[] };
+  vocab: { kind: string[]; surface_class: string[]; edge_kerb: string[]; node_kerb: string[]; street?: string[] };
   nodes: { lon: number[]; lat: number[]; elev_dm: Array<number | null>; kerb: number[]; barrier: number[] };
   edges: {
     a: number[];
@@ -34,6 +34,8 @@ export interface GraphFile {
     kerb: number[];
     ramp: number[];
     name: Array<string | null>;
+    /** Derived street the edge runs alongside (crossings: the street crossed), as an index into vocab.street; -1 = none (also where the edge has an OSM name). Not used for routing; optional. */
+    street?: number[];
     osm: string[];
     /** 1 = synthetic crossing connector (crossing mapped only as a node on the road); optional. */
     synthetic?: number[];
@@ -151,7 +153,7 @@ export function nodeAllowed(g: Graph, v: number, profile: Profile): boolean {
 }
 
 /** Binary min-heap of (cost, node) with lexicographic ordering for deterministic ties. */
-class Heap {
+export class Heap {
   private c: number[] = [];
   private v: number[] = [];
   get size() {

@@ -5,9 +5,9 @@ import { layerSpecs } from "@/components/explore/explore-map";
 
 import fixture from "./__fixtures__/layer_parity.json";
 import { analyzeArea, distanceM } from "./analysis";
-import { DEFAULT_EXPLORE, parseExploreState, serializeExploreState } from "./explore-state";
 import { decodeLayer, toGeoJson, type DecodedLayer, type LayerFile } from "./layers";
 import { Gazetteer, parseCoordinates, type GazEntry } from "./location-search";
+import { EMPTY_STATE, fromLegacy, parseWorkspace, serializeWorkspace } from "./workspace-state";
 
 describe("layer codec parity with Python", () => {
   for (const c of fixture.cases) {
@@ -35,7 +35,7 @@ describe("layer codec parity with Python", () => {
 describe("explorer map style", () => {
   it("every layer is valid MapLibre style spec", () => {
     const sources = Object.fromEntries(
-      ["regions", "weak_links", "evidence", "disagreements", "survey_targets", "coverage", "ps_streets", "sidewalks", "pmr", "osm_paths", "ramps", "osm_points", "ps_labels", "circles", "selection"].map((id) => [
+      ["routes", "notes", "hover", "regions", "weak_links", "evidence", "disagreements", "survey_targets", "coverage", "ps_streets", "sidewalks", "pmr", "osm_paths", "ramps", "osm_points", "ps_labels", "circles", "selection"].map((id) => [
         id,
         { type: "geojson", data: { type: "FeatureCollection", features: [] } },
       ]),
@@ -81,6 +81,17 @@ describe("Gazetteer", () => {
     const g2 = new Gazetteer([e("poi", "Lemieux Library", "amenity=library"), e("poi", "Metro Center", "public_transport=station"), e("street", "Library Lane")]);
     expect(g2.search("library").map((r) => r.name)).toContain("Lemieux Library");
     expect(g2.search("subway station")[0].name).toBe("Metro Center");
+  });
+
+  it("completes an unfinished last word and prefers names that contain every typed word", () => {
+    const many = [
+      e("place", "Capitol Hill", "neighbourhood"),
+      ...Array.from({ length: 80 }, (_, i) => e("poi", `Capitol Hill Shop ${i}`, "shop=clothes")),
+      e("poi", "Capitol Hill Tool Library", "amenity=library"),
+      e("poi", "Capitol Hill Branch Library", "amenity=library"),
+    ];
+    const res = new Gazetteer(many).search("capitol hill libr", 3).map((r) => r.name);
+    expect(new Set(res.slice(0, 2))).toEqual(new Set(["Capitol Hill Branch Library", "Capitol Hill Tool Library"]));
   });
 
   it("flags addresses whose house number differs", () => {
@@ -162,25 +173,46 @@ describe("analyzeArea", () => {
   });
 });
 
-describe("explore URL state", () => {
-  it("round-trips", () => {
-    const s = { ...DEFAULT_EXPLORE, region: "seattle-capitol-hill", layers: ["paths", "ps", "crossings"] as never, at: [-122.3195, 47.615] as [number, number], radius: 500, sel: { layer: "ps" as const, index: 12 } };
-    const back = parseExploreState(serializeExploreState(s));
-    expect(back.region).toBe(s.region);
+describe("workspace URL state", () => {
+  it("round-trips a camera, place, directions, layers and selection", () => {
+    const s = {
+      ...EMPTY_STATE,
+      cam: { lon: -122.3195, lat: 47.615, zoom: 16.25 },
+      place: { lon: -122.32, lat: 47.62, name: "Capitol Hill Branch Library" },
+      dir: true,
+      from: { lon: -122.31, lat: 47.61, name: null },
+      to: { lon: -122.33, lat: 47.63, name: "Swedish First Hill" },
+      layers: ["paths", "ps", "crossings"] as never,
+      sel: { layer: "ps" as const, index: 12 },
+    };
+    const back = parseWorkspace(serializeWorkspace(s));
+    expect(back.cam).toEqual(s.cam);
+    expect(back.place).toEqual(s.place);
+    expect([back.dir, back.from, back.to]).toEqual([true, s.from, s.to]);
     expect(new Set(back.layers)).toEqual(new Set(s.layers));
-    expect(back.at).toEqual(s.at);
-    expect(back.radius).toBe(500);
     expect(back.sel).toEqual(s.sel);
   });
 
-  it("ignores invalid values", () => {
-    const s = parseExploreState("?region=../x&layers=paths,bogus&r=123&at=999,999&sel=nope:1");
+  it("ignores invalid values and strips markup from names", () => {
+    const s = parseWorkspace("?region=../x&layers=paths,bogus&c=999,1,3&p=1,2&pn=<b>Hi</b>&sel=nope:1&dir=1&from=x");
     expect(s.region).toBeNull();
     expect(s.layers).toEqual(["paths"]);
-    expect(s.radius).toBe(DEFAULT_EXPLORE.radius);
-    expect(s.at).toBeNull();
+    expect(s.cam).toBeNull();
+    expect(s.place).toEqual({ lon: 1, lat: 2, name: "bHi/b" });
     expect(s.sel).toBeNull();
+    expect(s.from).toBeNull();
   });
 
-  it("defaults serialise to an empty query", () => expect(serializeExploreState(DEFAULT_EXPLORE)).toBe(""));
+  it("defaults serialise to an empty query", () => expect(serializeWorkspace(EMPTY_STATE)).toBe(""));
+
+  it("translates old explorer and journey links", () => {
+    const ex = parseWorkspace(fromLegacy("explore", "?region=nyc-lower-east-side&at=-73.99003,40.71878&r=300&dest=tenement-museum&layers=paths,ramps"));
+    expect(ex.place).toEqual({ lon: -73.99003, lat: 40.71878, name: "Lower East Side Tenement Museum" });
+    expect(ex.layers).toEqual(["paths", "ramps"]);
+    const j = parseWorkspace(fromLegacy("journey", "?region=seattle-capitol-hill&a=-122.3,47.6&b=-122.31,47.61&an=Home&bn=Work"));
+    expect([j.dir, j.from?.name, j.to?.lon]).toEqual([true, "Home", -122.31]);
+    const preset = parseWorkspace(fromLegacy("journey", "?preset=dc-metro-convention"));
+    expect(preset.from?.name).toBe("Metro Center");
+    expect(fromLegacy("explore", "?q=library")).toContain("q=library");
+  });
 });

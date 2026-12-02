@@ -1,0 +1,646 @@
+"use client";
+
+import type { Map as MlMap } from "maplibre-gl";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+
+import { SheetInsetProvider } from "@/components/app-shell";
+import { ExploreMap } from "@/components/explore/explore-map";
+import { FeatureDetail } from "@/components/explore/feature-detail";
+import { LogoMark } from "@/components/logo";
+import { analyzeArea, distanceM, type NearbyItem, type RegionLayers } from "@/lib/analysis";
+import { TRIP_PRESETS } from "@/lib/destinations";
+import { LAYERS, type LayerKey } from "@/lib/explore-layers";
+import { LIVE_RADIUS_M } from "@/lib/osm-live";
+import { DEFAULT_PREFS, describePrefs, loadPrefs, savePrefs, type MobilityPrefs } from "@/lib/preferences";
+import { bboxBounds, loadRegionsIndex, regionContaining, type RegionMeta, type RegionsIndex } from "@/lib/regions";
+import { planTripAsync, warmTrips } from "@/lib/trip-client";
+import { DEFAULT_LAYERS, parseWorkspace, serializeWorkspace, type Place, type WorkspaceState } from "@/lib/workspace-state";
+
+import { AppMenu } from "./app-menu";
+import { DirectionsPanel, type TripState } from "./directions";
+import { IChevronRight, IDirections, ILocate, IMenu, IMinus, IPlus, IWheel } from "./icons";
+import { LayersMenu, MapKey } from "./layers-menu";
+import { PlaceCard, type PlaceView } from "./place-card";
+import { PlaceSearch, type PlaceHit } from "./place-search";
+import { PrefsDialog } from "./prefs-dialog";
+import { BottomSheet, useIsDesktop } from "./sheet";
+import { useLiveData, useRegionData } from "./use-map-data";
+
+/**
+ * AccessMap's single map workspace: search, places, directions, map details and feature
+ * details on one full-screen map. Desktop: floating panel on the left. Phones: floating search
+ * and a bottom sheet. All state that a link should carry lives in the URL (lib/workspace-state).
+ */
+
+const HOME_VIEW = { center: [-122.3205, 47.6155] as [number, number], zoom: 14.6 };
+const CAM_KEY = "accessmap:camera:v1";
+const PANEL_W = 408;
+
+type Fly = { center: [number, number]; zoom?: number; bounds?: [[number, number], [number, number]]; key: number };
+
+function lastCamera(): { center: [number, number]; zoom: number } | null {
+  try {
+    const c = JSON.parse(window.localStorage.getItem(CAM_KEY) ?? "null") as { center: [number, number]; zoom: number } | null;
+    return c && Number.isFinite(c.center?.[0]) && Number.isFinite(c.center?.[1]) && Number.isFinite(c.zoom) ? c : null;
+  } catch {
+    return null;
+  }
+}
+
+export function Workspace() {
+  const [index, setIndex] = useState<RegionsIndex | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let cancelled = false;
+    loadRegionsIndex()
+      .then((i) => {
+        performance.mark?.("am:index");
+        if (!cancelled) setIndex(i);
+      })
+      .catch((e: Error) => !cancelled && setError(e.message));
+    return () => {
+      cancelled = true;
+    };
+  }, [attempt]);
+  if (error && !index)
+    return (
+      <div className="mx-auto max-w-lg p-8">
+        <h1 className="text-xl font-bold">AccessMap could not load its list of areas.</h1>
+        <p className="mt-2 text-ink-2">{error}</p>
+        <button
+          type="button"
+          className="mt-4 rounded-full bg-ink px-5 py-2.5 font-bold text-white"
+          onClick={() => {
+            setError(null);
+            setAttempt((a) => a + 1);
+          }}
+        >
+          Try again
+        </button>
+      </div>
+    );
+  if (!index) return <div className="h-dvh w-full bg-sunken" aria-busy="true" aria-label="Loading the map" />;
+  return <WorkspaceReady index={index} />;
+}
+
+function WorkspaceReady({ index }: { index: RegionsIndex }) {
+  const desktop = useIsDesktop();
+  const [s, setS] = useState<WorkspaceState>(() => parseWorkspace(window.location.search));
+  const update = useCallback((patch: Partial<WorkspaceState>) => setS((x) => ({ ...x, ...patch })), []);
+  const [prefs, setPrefsState] = useState<MobilityPrefs>(DEFAULT_PREFS);
+  const [prefsKnown, setPrefsKnown] = useState(false);
+  useEffect(() => {
+    queueMicrotask(() => {
+      const p = loadPrefs();
+      if (p) setPrefsState(p);
+      setPrefsKnown(!!p);
+    });
+  }, []);
+  const setPrefs = (p: MobilityPrefs) => {
+    setPrefsState(p);
+    setPrefsKnown(true);
+    savePrefs(p);
+  };
+  const [prefsOpen, setPrefsOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [layersOpen, setLayersOpen] = useState(false);
+  const [placeMeta, setPlaceMeta] = useState<{ kind?: string; detail?: string | null } | null>(null);
+  const [radius, setRadius] = useState(300);
+  const [cam, setCam] = useState<{ center: [number, number]; zoom: number } | null>(null);
+  const [flyTo, setFlyTo] = useState<Fly | null>(null);
+  const [pickMode, setPickMode] = useState<"from" | "to" | null>(null);
+  const [hover, setHover] = useState<[number, number] | null>(null);
+  const [routeSelId, setRouteSelId] = useState<string | null>(null);
+  const [trip, setTrip] = useState<TripState>({ status: "idle" });
+  const [shared, setShared] = useState(false);
+  const [me, setMe] = useState<[number, number] | null>(null);
+  const [homeOpen, setHomeOpen] = useState(true);
+  const [sheetInset, setSheetInset] = useState(0);
+  const mapRef = useRef<MlMap | null>(null);
+
+  // Initial camera: the link's camera, else what the link is about, else where the visitor last was.
+  const [initial] = useState(() => {
+    if (s.cam) return { center: [s.cam.lon, s.cam.lat] as [number, number], zoom: s.cam.zoom };
+    const focus = s.dir ? (s.from && s.to ? { lon: (s.from.lon + s.to.lon) / 2, lat: (s.from.lat + s.to.lat) / 2 } : (s.to ?? s.from)) : s.place;
+    if (focus) return { center: [focus.lon, focus.lat] as [number, number], zoom: 16 };
+    const r = s.region ? index.regions.find((x) => x.id === s.region) : null;
+    if (r) return { center: r.center, zoom: 14.5 };
+    return lastCamera() ?? HOME_VIEW;
+  });
+  const framedRegion = useRef(false);
+  useEffect(() => {
+    if (framedRegion.current || s.cam || s.place || s.dir || !s.region) return;
+    framedRegion.current = true;
+    const r = index.regions.find((x) => x.id === s.region);
+    if (r) queueMicrotask(() => setFlyTo({ center: r.center, bounds: bboxBounds(r.bbox), key: Date.now() }));
+  }, [s.cam, s.place, s.dir, s.region, index]);
+
+  useEffect(() => {
+    const qs = serializeWorkspace(s);
+    if (qs !== window.location.search) window.history.replaceState(null, "", `${window.location.pathname}${qs}`);
+  }, [s]);
+
+  // Which area's data to show: where the camera is, else what the panel is about.
+  const viewC = cam?.center ?? initial.center;
+  const viewZ = cam?.zoom ?? initial.zoom;
+  const camRegion = viewZ >= 11 ? regionContaining(index, viewC[0], viewC[1]) : null;
+  const focusPt: Place | null = s.dir ? (s.to ?? s.from) : s.place;
+  const focusRegion = focusPt ? regionContaining(index, focusPt.lon, focusPt.lat) : null;
+  const region: RegionMeta | null = camRegion ?? focusRegion ?? (viewZ >= 11 && s.region ? (index.regions.find((r) => r.id === s.region) ?? null) : null);
+  const enabled = useMemo(() => new Set(s.layers), [s.layers]);
+  // Load only what is on screen: switched-on layers, plus the inputs of an open place summary.
+  const wanted = useMemo(() => {
+    const files = s.layers.map((k) => LAYERS.find((l) => l.key === k)?.file).filter((f): f is string => !!f);
+    if (s.place) files.push("ps_labels", "ramps", "sidewalks");
+    if (s.sel) files.push(LAYERS.find((l) => l.key === s.sel!.layer)?.file ?? "");
+    return files;
+  }, [s.layers, s.place, s.sel]);
+  // Paths first: decoding map data competes with the worker's reply for the main thread, so new
+  // map data waits while a trip is being planned (measured: ~1-2 s sooner on a fresh load).
+  const tripKey = s.dir && s.from && s.to ? JSON.stringify([s.from.lon, s.from.lat, s.to.lon, s.to.lat, prefs]) : null;
+  const planning = !!tripKey && (trip.status === "idle" || trip.status === "loading" || (trip.status === "ready" && trip.key !== tripKey));
+  const regionData = useRegionData(region, wanted, enabled.has("pmr"), planning);
+  const liveCenter = !region ? s.live : null;
+  const live = useLiveData(liveCenter);
+  const layers = region ? regionData.layers : live.layers;
+  const status = region ? regionData.status : live.status;
+
+  const placeRegion = s.place ? regionContaining(index, s.place.lon, s.place.lat) : null;
+  const placeInLive = !!(s.place && liveCenter && distanceM(liveCenter[0], liveCenter[1], s.place.lon, s.place.lat) <= LIVE_RADIUS_M);
+  const analysis = useMemo(() => {
+    if (!s.place || status !== "ready") return null;
+    if (placeRegion ? placeRegion.id !== region?.id : !placeInLive) return null;
+    return analyzeArea(layers as RegionLayers, s.place.lon, s.place.lat, placeRegion ? radius : Math.min(radius, 500));
+  }, [s.place, status, placeRegion, region, placeInLive, layers, radius]);
+
+  // ------------------------------------------------------------ trip planning (Web Worker)
+  useEffect(() => {
+    if (!tripKey || !s.from || !s.to) {
+      queueMicrotask(() => setTrip({ status: "idle" }));
+      return;
+    }
+    const ra = regionContaining(index, s.from.lon, s.from.lat);
+    const rb = regionContaining(index, s.to.lon, s.to.lat);
+    if (!ra || !rb || ra.id !== rb.id) {
+      queueMicrotask(() => setTrip({ status: "unsupported", reason: !ra || !rb ? "outside" : "different_regions" }));
+      return;
+    }
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      setTrip({ status: "loading", key: tripKey });
+      setRouteSelId(null);
+    });
+    planTripAsync(ra.id, [s.from.lon, s.from.lat], [s.to.lon, s.to.lat], prefs, (partial) => !cancelled && setTrip({ status: "ready", key: tripKey, result: partial }))
+      .then((result) => !cancelled && setTrip({ status: "ready", key: tripKey, result }))
+      .catch((e: Error) => !cancelled && setTrip({ status: "error", key: tripKey, message: e.message }));
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the key captures from, to and prefs
+  }, [tripKey, index]);
+
+  // Fetch the region's network in the worker as soon as a trip becomes likely.
+  const warmRegion = s.dir || s.place ? (focusRegion?.id ?? null) : null;
+  useEffect(() => {
+    if (warmRegion) warmTrips(warmRegion);
+  }, [warmRegion]);
+
+  // Frame each new set of paths once.
+  const framed = useRef<string | null>(null);
+  useEffect(() => {
+    if (trip.status !== "ready" || framed.current === trip.key || !trip.result.candidates.length) return;
+    framed.current = trip.key;
+    const pts = trip.result.candidates.flatMap((c) => c.coords);
+    const lons = pts.map((p) => p[0]);
+    const lats = pts.map((p) => p[1]);
+    queueMicrotask(() =>
+      setFlyTo({
+        center: [(Math.min(...lons) + Math.max(...lons)) / 2, (Math.min(...lats) + Math.max(...lats)) / 2],
+        bounds: [
+          [Math.min(...lons), Math.min(...lats)],
+          [Math.max(...lons), Math.max(...lats)],
+        ],
+        key: Date.now(),
+      }),
+    );
+  }, [trip]);
+
+  const cands = useMemo(() => (trip.status === "ready" ? trip.result.candidates : []), [trip]);
+  const routeSel = Math.max(0, cands.findIndex((c) => c.id === routeSelId));
+  const chosen = cands[routeSel] ?? null;
+  const setRouteSel = (i: number) => setRouteSelId(cands[i]?.id ?? null);
+  const routes = useMemo(() => (s.dir ? cands.map((c, i) => ({ id: String(i), coords: c.coords, selected: i === routeSel })) : []), [s.dir, cands, routeSel]);
+  const notes = useMemo(() => (s.dir && chosen ? chosen.notes.map((n) => ({ kind: n.kind, lon: n.lon, lat: n.lat })) : []), [s.dir, chosen]);
+
+  const pins = useMemo(() => {
+    const out: Array<{ id: "place" | "from" | "to" | "me"; lon: number; lat: number; label: string }> = [];
+    if (me) out.push({ id: "me", lon: me[0], lat: me[1], label: "Your location" });
+    if (s.dir) {
+      if (s.from) out.push({ id: "from", lon: s.from.lon, lat: s.from.lat, label: `Start: ${s.from.name ?? "point on the map"}` });
+      if (s.to) out.push({ id: "to", lon: s.to.lon, lat: s.to.lat, label: `Destination: ${s.to.name ?? "point on the map"}` });
+    } else if (s.place) out.push({ id: "place", lon: s.place.lon, lat: s.place.lat, label: s.place.name ?? "Dropped pin" });
+    return out;
+  }, [s.dir, s.from, s.to, s.place, me]);
+
+  // ------------------------------------------------------------ actions
+  const fly = (center: [number, number], zoom?: number) => setFlyTo({ center, zoom, key: Date.now() });
+  const asPlace = (h: PlaceHit): Place => ({ lon: h.lon, lat: h.lat, name: h.kind === "coords" ? null : h.name });
+
+  const pickPlace = (h: PlaceHit) => {
+    update({ place: asPlace(h), sel: null, dir: false, live: null });
+    setPlaceMeta({ kind: h.kind, detail: h.detail ?? null });
+    setHomeOpen(true);
+    if (h.kind === "me") setMe([h.lon, h.lat]);
+    fly([h.lon, h.lat], h.zoom ?? 17);
+  };
+  const openDirections = (to: Place | null) => {
+    update({ dir: true, to, from: s.from ?? (me ? { lon: me[0], lat: me[1], name: "Your location" } : null), sel: null });
+  };
+  const closeDirections = () => {
+    update({ dir: false, sel: null });
+    setPickMode(null);
+    setHover(null);
+  };
+  const share = async () => {
+    const url = window.location.href;
+    try {
+      if (!desktop && navigator.share) await navigator.share({ title: s.place?.name ?? "AccessMap", url });
+      else {
+        await navigator.clipboard.writeText(url);
+        setShared(true);
+        window.setTimeout(() => setShared(false), 2000);
+      }
+    } catch {
+      // cancelled or clipboard blocked: nothing to do
+    }
+  };
+  const locateMe = () => {
+    if (!("geolocation" in navigator)) return;
+    navigator.geolocation.getCurrentPosition(
+      (p) => {
+        setMe([p.coords.longitude, p.coords.latitude]);
+        fly([p.coords.longitude, p.coords.latitude], 16.5);
+      },
+      () => {},
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 },
+    );
+  };
+  const toggleLayer = (k: LayerKey) => update({ layers: enabled.has(k) ? s.layers.filter((x) => x !== k) : [...s.layers, k] });
+  const available = (k: LayerKey) => {
+    if (!region) return liveCenter ? ["paths", "crossings", "kerbs", "barriers", "places"].includes(k) : false;
+    const file = LAYERS.find((l) => l.key === k)!.file;
+    return file === "pmr" ? region.sources.includes("pmr") : region.files.includes(file);
+  };
+  const focusItem = (it: NearbyItem) => {
+    update({ sel: { layer: it.layer, index: it.index } });
+    fly([it.lon, it.lat], 18.5);
+  };
+
+  // Keyboard: "/" focuses search; Escape backs out of the current mode.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector("dialog[open]")) return;
+      const typing = e.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
+      if (e.key === "/" && !typing) {
+        e.preventDefault();
+        (document.getElementById(s.dir ? "dir-to" : "main-search") as HTMLInputElement | null)?.focus();
+      } else if (e.key === "Escape" && !typing) {
+        if (pickMode) setPickMode(null);
+        else if (s.sel) update({ sel: null });
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pickMode, s.sel, s.dir, update]);
+
+  const selFile = s.sel ? LAYERS.find((l) => l.key === s.sel!.layer)?.file : undefined;
+  const selData = s.sel && s.sel.layer !== "pmr" && selFile ? (layers[selFile] ?? null) : null;
+  const placeView: PlaceView | null = s.place ? { ...s.place, kind: placeMeta?.kind, detail: placeMeta?.detail } : null;
+
+  // ------------------------------------------------------------ panel content
+  let body: ReactNode = null;
+  if (s.sel) {
+    body = (
+      <div className="p-4">
+        <FeatureDetail layer={s.sel.layer} index={s.sel.index} data={selData} pmrSegment={s.sel.layer === "pmr" && regionData.pmr ? (regionData.pmr.segments[s.sel.index] ?? null) : null} onClose={() => update({ sel: null })} />
+      </div>
+    );
+  } else if (s.dir) {
+    body = (
+      <DirectionsPanel
+        regions={index.regions}
+        activeRegion={region?.id ?? null}
+        from={s.from}
+        to={s.to}
+        onFrom={(h) => {
+          update({ from: h ? asPlace(h) : null });
+          if (h?.kind === "me") setMe([h.lon, h.lat]);
+        }}
+        onTo={(h) => update({ to: h ? asPlace(h) : null })}
+        onSwap={() => update({ from: s.to, to: s.from })}
+        onClose={closeDirections}
+        onExample={(id) => {
+          const p = TRIP_PRESETS.find((x) => x.id === id);
+          if (p) update({ from: { ...p.a }, to: { ...p.b } });
+        }}
+        prefs={prefs}
+        onEditPrefs={() => setPrefsOpen(true)}
+        trip={trip}
+        selected={routeSel}
+        onSelect={setRouteSel}
+        onHover={setHover}
+        onFocus={(lon, lat) => fly([lon, lat], 18.5)}
+        pickMode={pickMode}
+        onPickMode={setPickMode}
+      />
+    );
+  } else if (placeView) {
+    body = (
+      <PlaceCard
+        place={placeView}
+        index={index}
+        region={placeRegion}
+        analysis={analysis}
+        status={status}
+        radius={radius}
+        onRadius={setRadius}
+        live={{ active: placeInLive, status: live.status, message: live.message }}
+        onLoadLive={() => update({ live: [s.place!.lon, s.place!.lat] })}
+        onDirections={() => openDirections(s.place)}
+        onShare={share}
+        shared={shared}
+        onClose={() => update({ place: null })}
+        onFocusItem={focusItem}
+      />
+    );
+  } else if (homeOpen) {
+    body = (
+      <HomeBody
+        index={index}
+        prefs={prefs}
+        prefsKnown={prefsKnown}
+        onPrefs={() => setPrefsOpen(true)}
+        onDirections={() => openDirections(null)}
+        onRegion={(r) => setFlyTo({ center: r.center, bounds: bboxBounds(r.bbox), key: Date.now() })}
+        onClose={desktop ? () => setHomeOpen(false) : undefined}
+      />
+    );
+  }
+
+  const searchBar = (
+    <div className="rounded-2xl bg-surface shadow-[0_2px_12px_-2px_rgba(20,32,28,0.28)] ring-1 ring-black/5">
+      <PlaceSearch
+        regions={index.regions}
+        activeRegion={region?.id ?? null}
+        value={s.place?.name ?? null}
+        label="Search AccessMap"
+        placeholder="Search a place or address"
+        onPick={pickPlace}
+        onClear={() => update({ place: null })}
+        initialQuery={s.q}
+        offerMyLocation
+        id="main-search"
+        leading={
+          <button type="button" onClick={() => setMenuOpen(true)} aria-label="Menu" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-2 hover:bg-sunken">
+            <IMenu />
+          </button>
+        }
+        trailing={
+          <button
+            type="button"
+            onClick={() => openDirections(s.place)}
+            aria-label="Directions"
+            title="Directions"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-meets hover:bg-meets-soft"
+          >
+            <IDirections className="h-6 w-6" />
+          </button>
+        }
+      />
+    </div>
+  );
+
+  const keyLayers = s.layers.filter((k) => available(k));
+  const mapPadding = desktop ? { top: 0, left: body || s.dir ? PANEL_W + 12 : 0, right: 0, bottom: 0 } : { top: 72, left: 0, right: 0, bottom: 0 };
+
+  return (
+    <div className="relative h-dvh w-full overflow-hidden bg-sunken">
+      <h1 className="sr-only">AccessMap: sidewalk accessibility map</h1>
+      <SheetInsetProvider value={desktop ? 0 : sheetInset}>
+        <div className="absolute inset-0">
+          <ExploreMap
+            regions={index.regions}
+            region={region}
+            data={layers}
+            pmrGeoJson={regionData.pmrGeoJson}
+            enabled={enabled}
+            pathColorMode="kind"
+            selection={s.sel}
+            circles={s.place && analysis && !s.dir ? [{ id: "a", center: [s.place.lon, s.place.lat], radiusM: analysis.radiusM }] : []}
+            clickMode={pickMode ? "place" : "inspect"}
+            onSelect={(sel) => update({ sel })}
+            onPlace={(p) => {
+              if (pickMode === "from") update({ from: { lon: p[0], lat: p[1], name: null } });
+              else if (pickMode === "to") update({ to: { lon: p[0], lat: p[1], name: null } });
+              setPickMode(null);
+            }}
+            onEmptyClick={(p) => {
+              if (s.sel || s.dir) return;
+              if (s.place) update({ place: null });
+              else {
+                update({ place: { lon: p[0], lat: p[1], name: null } });
+                setPlaceMeta(null);
+              }
+            }}
+            onRegionClick={(id) => {
+              const r = index.regions.find((x) => x.id === id);
+              if (r) setFlyTo({ center: r.center, bounds: bboxBounds(r.bbox), key: Date.now() });
+            }}
+            onMoveEnd={(c, z) => {
+              setCam({ center: c, zoom: z });
+              update({ cam: { lon: c[0], lat: c[1], zoom: z } });
+              try {
+                window.localStorage.setItem(CAM_KEY, JSON.stringify({ center: c, zoom: z }));
+              } catch {}
+            }}
+            flyTo={flyTo}
+            initial={initial}
+            routes={routes}
+            notes={notes}
+            hover={hover}
+            pins={pins}
+            padding={mapPadding}
+            onRouteClick={(id) => setRouteSel(Number(id))}
+            onMapReady={(m) => (mapRef.current = m)}
+          />
+        </div>
+      </SheetInsetProvider>
+
+      {/* Coverage chip: says what kind of data the map is showing here. */}
+      <CoverageChip region={camRegion} zoom={viewZ} loading={status === "loading"} live={!!liveCenter} className={desktop ? "top-3 left-1/2 -translate-x-1/2" : "top-[4.4rem] left-1/2 -translate-x-1/2"} desktopOffset={desktop && (!!body || s.dir) ? PANEL_W / 2 : 0} />
+
+      {pickMode && (
+        <p role="status" className="absolute top-3 left-1/2 z-30 -translate-x-1/2 rounded-full bg-ink px-4 py-2 text-sm font-bold text-white shadow-lg" style={desktop ? { marginLeft: PANEL_W / 2 } : { top: "4.4rem" }}>
+          Click the map to set the {pickMode === "from" ? "start" : "destination"} · Esc to cancel
+        </p>
+      )}
+
+      {desktop ? (
+        <div className="pointer-events-none absolute inset-y-0 left-0 z-20 flex flex-col gap-2 p-3" style={{ width: PANEL_W + 24 }}>
+          {!s.dir && <div className="pointer-events-auto">{searchBar}</div>}
+          {body && (
+            <div className="pointer-events-auto min-h-0 overflow-y-auto overscroll-contain rounded-2xl bg-surface shadow-[0_2px_12px_-2px_rgba(20,32,28,0.28)] ring-1 ring-black/5 motion-safe:animate-[panel-in_160ms_ease-out]">{body}</div>
+          )}
+        </div>
+      ) : (
+        <>
+          {!s.dir && <div className="absolute inset-x-2 top-2 z-30">{searchBar}</div>}
+          {body && (
+            <BottomSheet label={s.dir ? "Directions" : s.place ? "Place" : s.sel ? "Map feature" : "Explore"} onInset={setSheetInset} resetKey={`${s.dir}-${!!s.place}-${!!s.sel}`} initialSnap="half">
+              {body}
+            </BottomSheet>
+          )}
+        </>
+      )}
+
+      {/* Map controls (hidden on phones while the sheet covers most of the screen) */}
+      <div className="absolute right-3 z-20 flex flex-col items-end gap-2" style={{ bottom: desktop ? 28 : Math.max(sheetInset, 0) + 12, display: !desktop && sheetInset > window.innerHeight * 0.6 ? "none" : undefined }}>
+        <MapButton label="Show your location" onClick={locateMe}>
+          <ILocate />
+        </MapButton>
+        <div className="flex flex-col overflow-hidden rounded-2xl bg-surface shadow-[0_2px_10px_-2px_rgba(20,32,28,0.3)] ring-1 ring-black/5">
+          <button type="button" aria-label="Zoom in" onClick={() => mapRef.current?.zoomIn()} className="flex h-11 w-11 items-center justify-center hover:bg-sunken">
+            <IPlus />
+          </button>
+          <span className="mx-2 h-px bg-rule" aria-hidden="true" />
+          <button type="button" aria-label="Zoom out" onClick={() => mapRef.current?.zoomOut()} className="flex h-11 w-11 items-center justify-center hover:bg-sunken">
+            <IMinus />
+          </button>
+        </div>
+      </div>
+
+      <div
+        className="absolute z-20 flex flex-col items-start gap-2"
+        style={desktop ? { left: body || s.dir ? PANEL_W + 36 : 12, bottom: 28 } : { left: 12, bottom: Math.max(sheetInset, 0) + 12, display: sheetInset > window.innerHeight * 0.6 ? "none" : undefined }}
+      >
+        {desktop && keyLayers.length > 0 && <MapKey keys={keyLayers} className="w-60" />}
+        {(region || liveCenter) && <LayersMenu enabled={enabled} available={available} onToggle={toggleLayer} onReset={() => update({ layers: [...DEFAULT_LAYERS] })} open={layersOpen} onOpenChange={setLayersOpen} />}
+      </div>
+
+      <PrefsDialog open={prefsOpen} prefs={prefs} onChange={setPrefs} onClose={() => setPrefsOpen(false)} />
+      <AppMenu
+        open={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        onPrefs={() => setPrefsOpen(true)}
+        onLayers={() => {
+          if (!region) {
+            const r = index.regions[0];
+            setFlyTo({ center: r.center, bounds: bboxBounds(r.bbox), key: Date.now() });
+          }
+          setLayersOpen(true);
+        }}
+      />
+    </div>
+  );
+}
+
+function MapButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" aria-label={label} title={label} onClick={onClick} className="flex h-11 w-11 items-center justify-center rounded-full bg-surface text-ink-2 shadow-[0_2px_10px_-2px_rgba(20,32,28,0.3)] ring-1 ring-black/5 hover:bg-sunken hover:text-ink">
+      {children}
+    </button>
+  );
+}
+
+function CoverageChip({ region, zoom, loading, live, className, desktopOffset }: { region: RegionMeta | null; zoom: number; loading: boolean; live: boolean; className: string; desktopOffset: number }) {
+  let text: string | null = null;
+  if (region) text = loading ? `Loading ${region.city} details…` : `${region.city} · ${region.name}`;
+  else if (live) text = loading ? "Loading OpenStreetMap details…" : "OpenStreetMap details only";
+  else if (zoom >= 13) text = "No detailed data here yet · search a place for OpenStreetMap details";
+  if (!text) return null;
+  return (
+    <p
+      role="status"
+      className={`pointer-events-none absolute z-10 max-w-[calc(100vw-2rem)] truncate rounded-full bg-surface/95 px-3.5 py-1.5 text-xs font-bold text-ink-2 shadow-[0_1px_6px_-1px_rgba(20,32,28,0.3)] backdrop-blur ${className}`}
+      style={desktopOffset ? { marginLeft: desktopOffset } : undefined}
+    >
+      {region && !loading && <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-brand align-middle" aria-hidden="true" />}
+      {text}
+    </p>
+  );
+}
+
+function HomeBody({
+  index,
+  prefs,
+  prefsKnown,
+  onPrefs,
+  onDirections,
+  onRegion,
+  onClose,
+}: {
+  index: RegionsIndex;
+  prefs: MobilityPrefs;
+  prefsKnown: boolean;
+  onPrefs: () => void;
+  onDirections: () => void;
+  onRegion: (r: RegionMeta) => void;
+  onClose?: () => void;
+}) {
+  return (
+    <div className="p-4">
+      <div className="flex items-start gap-3">
+        <LogoMark />
+        <div className="min-w-0 flex-1">
+          <h2 className="text-lg leading-tight font-bold">Find your way around, step by step</h2>
+          <p className="mt-1 text-sm text-ink-2">See what is known about the sidewalks, crossings, curbs and slopes around a place, and compare paths for how you get around.</p>
+        </div>
+        {onClose && (
+          <button type="button" onClick={onClose} aria-label="Hide this panel" className="-mt-1 -mr-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-3 hover:bg-sunken">
+            <IChevronRight className="h-5 w-5 rotate-180" />
+          </button>
+        )}
+      </div>
+
+      <div className="mt-4 grid grid-cols-2 gap-2">
+        <button type="button" onClick={onDirections} className="flex items-center gap-2 rounded-xl bg-meets px-3 py-3 text-left text-sm font-bold text-white hover:bg-[#184d8c]">
+          <IDirections className="h-5 w-5 shrink-0" />
+          Compare paths
+        </button>
+        <button type="button" onClick={onPrefs} className="flex items-center gap-2 rounded-xl border border-rule-strong px-3 py-3 text-left text-sm font-bold hover:border-ink">
+          <IWheel className="h-5 w-5 shrink-0 text-brand" />
+          {prefsKnown ? "Your needs" : "Set your needs"}
+        </button>
+      </div>
+      {prefsKnown && <p className="mt-2 truncate text-xs text-ink-3">Paths are compared for: {describePrefs(prefs)}</p>}
+
+      <h3 className="mt-5 text-xs font-bold tracking-wide text-ink-3 uppercase">Areas with detailed data</h3>
+      <ul className="mt-1.5 space-y-0.5">
+        {index.regions.map((r) => (
+          <li key={r.id}>
+            <button type="button" onClick={() => onRegion(r)} className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-sunken">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-soft text-xs font-bold text-brand-strong" aria-hidden="true">
+                {r.city
+                  .split(/[ ,]+/)
+                  .map((w) => w[0])
+                  .join("")
+                  .slice(0, 2)}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-bold">{r.city}</span>
+                <span className="block truncate text-xs text-ink-3">
+                  {r.name} · {r.sources.length} source{r.sources.length === 1 ? "" : "s"}
+                </span>
+              </span>
+              <IChevronRight className="h-4 w-4 text-ink-3" />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 text-xs text-ink-3">Anywhere else, search a place to see what OpenStreetMap volunteers have mapped there.</p>
+    </div>
+  );
+}
+

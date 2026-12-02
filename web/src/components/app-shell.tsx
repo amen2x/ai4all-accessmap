@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
-import { IconChevronUp, IconExplore, IconRoute, IconSurvey } from "./icons";
+import { IconChevronUp, IconExplore, IconSurvey } from "./icons";
 
 /**
  * Shared layout for the full-screen map apps (Explore, Journeys, Survey planner).
@@ -19,15 +19,16 @@ export type AppMode = "explore" | "journey" | "survey";
 /** Pixels of map hidden under the bottom sheet (0 on desktop). Maps use it as camera padding. */
 const SheetInset = createContext(0);
 export const useSheetInset = () => useContext(SheetInset);
+export const SheetInsetProvider = SheetInset.Provider;
 
 const MODES: Array<{ id: AppMode; label: string; href: string; Icon: (p: { className?: string }) => ReactNode }> = [
-  { id: "explore", label: "Explore", href: "/explore", Icon: IconExplore },
-  { id: "journey", label: "Journeys", href: "/journey", Icon: IconRoute },
-  { id: "survey", label: "Survey", href: "/survey", Icon: IconSurvey },
+  { id: "explore", label: "Back to the map", href: "/", Icon: IconExplore },
+  { id: "survey", label: "Survey planner", href: "/survey", Icon: IconSurvey },
 ];
 
 export function ModeBar({ mode, region }: { mode: AppMode; region: string | null }) {
   const q = region ? `?region=${encodeURIComponent(region)}` : "";
+  // The map workspace takes the region as a camera hint (lib/workspace-state).
   return (
     <nav aria-label="AccessMap tools" className="flex gap-1 rounded-xl bg-sunken p-1">
       {MODES.map(({ id, label, href, Icon }) => (

@@ -1,12 +1,51 @@
 # Progress
 
-_Last updated: 2026-12-01 · branch `feature/accessmap-v2`_
+_Last updated: 2026-12-02 · branch `feature/accessmap-v2`_
 
 ## Direction
 On 2026-11-29 the owner redirected the project. AccessMap is now a **map-first,
 multi-source accessibility-infrastructure product**, not a presentation of the original AI4ALL
 research (see CLAUDE.md, "Product direction"). The v1 research and the v2.0 re-evaluation
 remain available as a research archive.
+
+## Product-first workspace (2026-12-02)
+The owner asked for AccessMap to feel like a real mapping app rather than an interactive
+research paper. Done in this milestone:
+
+- `/` is a full-screen map workspace (`web/src/components/map/`): floating search with
+  recents, "Your location" (on request) and type-ahead; place cards with an "Around here"
+  summary; directions with "Your needs"; plain-language map details with a key; feature
+  details; coverage chip; menu with tools and docs. Phones use a bottom sheet.
+- Directions (`lib/preferences.ts`, `lib/trip.ts`, `lib/trip.worker.ts`): preferences become
+  constraints and costs; a strict search, a relaxed fallback that reports what it breaks,
+  the fixed profiles and the multi-objective front give candidates, merged and ranked by the
+  same preference cost. Each card says time, distance, climb, steepest part, documented
+  barriers, unrecorded crossings and how it goes against the person's settings.
+- Measured planning time for the Capitol Hill library → Swedish First Hill trip (Node, one
+  run per preset): 150–480 ms in total, of which the trade-off search is 100–330 ms. In the
+  browser it runs in a worker; the fast searches are shown first.
+- Browser timing (production build, headless Chromium, Capitol Hill trip opened from a link,
+  time until the path cards are on screen; `performance.mark` names `am:index`,
+  `am:trip-request`, `am:trip-partial`, `am:trip-done`):
+  - before: 2.3–11.8 s across runs (all 11 region files decoded at once, every place index
+    loaded because the directions fields contained text, the worker's reply stuck behind
+    main-thread work);
+  - after loading only needed files, pausing map data while a trip is planned, and loading
+    place indexes only while typing: 0.65–0.75 s with software WebGL on a warm server
+    (2.8 s on the first, cold request) and 1.5–1.7 s without WebGL. Changing "Your needs"
+    replans in about 0.2–0.3 s. Software WebGL is far slower than a real GPU, so treat these as
+    upper bounds for rendering and as relative evidence only.
+- Street names for sidewalks (`accessmap/street_names.py`, derived and stored separately from
+  OSM names): 89–97% of sidewalk length now named, so paths read "via Broadway". Method,
+  hold-out check and limitations in `reports/metrics/STREET_NAMES.md`.
+- Search: type-ahead fixes "capitol hill libr" not finding the library at all.
+- Removed the landing page, tour, `/explore` and `/journey` UIs (links redirect).
+
+Tests: pytest 664 · Vitest 205 · Playwright 34 (17 scenarios × desktop/mobile, axe-clean).
+
+Known gaps: the 3D terrain / slope-coloured network view of the old journey page is not in
+the workspace yet; README screenshots show the old UI; "Dropped pin" places have no street
+name yet.
 
 ## Current state (works end to end)
 

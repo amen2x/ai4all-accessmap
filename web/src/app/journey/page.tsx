@@ -1,12 +1,10 @@
 import type { Metadata } from "next";
 
-import { JourneyApp } from "@/components/journey/journey-app";
+import { LegacyRedirect } from "@/components/map/legacy-redirect";
 
-export const metadata: Metadata = {
-  title: "Same destination, different journey",
-  description: "Compare the shortest walk, the gentlest climb and step-free journeys on real sidewalks, with slopes, stairs, kerbs and unknowns counted.",
-};
+export const metadata: Metadata = { title: "Directions", robots: { index: false } };
 
+/** Journey comparison now lives in the map workspace's directions; old links keep working. */
 export default function JourneyPage() {
-  return <JourneyApp />;
+  return <LegacyRedirect route="journey" />;
 }

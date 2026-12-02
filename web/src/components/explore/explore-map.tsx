@@ -47,9 +47,28 @@ export interface ExploreMapProps {
   onRegionClick: (id: string) => void;
   onMoveEnd: (center: [number, number], zoom: number) => void;
   flyTo: { center: [number, number]; zoom?: number; bounds?: [[number, number], [number, number]]; key: number } | null;
+  /** Candidate paths of a trip (workspace directions). The selected one is drawn on top. */
+  routes?: Array<{ id: string; coords: number[][]; selected: boolean }>;
+  /** Points of interest along the selected path (stairs, unknown crossings, steep stretches...). */
+  notes?: Array<{ kind: string; lon: number; lat: number }>;
+  /** One highlighted point (elevation-profile hover, a focused note). */
+  hover?: [number, number] | null;
+  /** Place, start and destination pins. */
+  pins?: Array<{ id: "place" | "from" | "to" | "me"; lon: number; lat: number; label: string }>;
+  /** Camera when the map is created (otherwise the region, otherwise the world). */
+  initial?: { center: [number, number]; zoom: number };
+  /** Click on the map where there is no feature (inspect mode). */
+  onEmptyClick?: (lonLat: [number, number]) => void;
+  /** Space covered by floating panels (px), so the camera centres on the visible map. */
+  padding?: { top: number; right: number; bottom: number; left: number };
+  onRouteClick?: (id: string) => void;
+  onMapReady?: (map: MlMap) => void;
 }
 
 const EMPTY: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
+const PIN_PLACE = `<svg width="30" height="40" viewBox="0 0 30 40" aria-hidden="true"><path d="M15 39s13-13.2 13-23A13 13 0 0 0 2 16c0 9.8 13 23 13 23z" fill="#b93d0b" stroke="#fff" stroke-width="2"/><circle cx="15" cy="15.5" r="5" fill="#fff"/></svg>`;
+const PIN_ME = `<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#1f5fad" fill-opacity=".18"/><circle cx="12" cy="12" r="6.5" fill="#1f5fad" stroke="#fff" stroke-width="2.5"/></svg>`;
+const PIN_FROM = `<svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="8" fill="#fff" stroke="#14201c" stroke-width="4"/></svg>`;
 
 /** MapLibre layer id → (explorer layer key, source file). */
 const INTERACTIVE: Record<string, LayerKey> = {
@@ -100,6 +119,10 @@ const zoomScaled = (perZoom: [number, number, number], value: ExpressionSpecific
   "interpolate", ["linear"], ["zoom"], 13, ["*", perZoom[0], value], 16, ["*", perZoom[1], value], 19, ["*", perZoom[2], value],
 ];
 const PS_SIZE: ExpressionSpecification = ["case", ["in", ["get", "label_type"], ["literal", ["NoCurbRamp", "Obstacle", "SurfaceProblem", "NoSidewalk"]]], ["+", 0.8, ["*", 0.25, ["coalesce", ["get", "severity"], 1]]], 1];
+/** Trip paths: the selected one in the brand colour on a dark casing, alternatives muted. */
+const ROUTE_MAIN = "#1f5fad";
+const ROUTE_CASING = "#123d73";
+const ROUTE_ALT = "#9fb6cf";
 const PATH_KIND_WIDTH: ExpressionSpecification = ["match", ["get", "kind"], "sidewalk", 2.4, "crossing", 2.4, 1.6];
 
 function circlePolygon(center: [number, number], radiusM: number): GeoJSON.Feature {
@@ -133,8 +156,8 @@ const PMR_STATUS = statusExpression(DEFAULT_CRITERIA);
 export function layerSpecs(): LayerSpecification[] {
   const kindFilter = (k: string): ExpressionSpecification => ["==", ["get", "kind"], k];
   return [
-    { id: "x-region-fill", type: "fill", source: "regions", paint: { "fill-color": C.brand, "fill-opacity": 0.04 } },
-    { id: "x-region-line", type: "line", source: "regions", paint: { "line-color": C.brand, "line-width": 1.5, "line-dasharray": [3, 2] } },
+    { id: "x-region-fill", type: "fill", source: "regions", maxzoom: 13, paint: { "fill-color": C.brand, "fill-opacity": 0.04 } },
+    { id: "x-region-line", type: "line", source: "regions", maxzoom: 13, paint: { "line-color": C.brand, "line-width": 1.5, "line-dasharray": [3, 2] } },
     { id: "x-coverage", type: "fill", source: "coverage", paint: { "fill-color": coverageFill, "fill-opacity": 0.72 } },
     { id: "x-coverage-line", type: "line", source: "coverage", paint: { "line-color": "#ffffff", "line-width": 0.8, "line-opacity": 0.9 } },
     { id: "x-ps-streets", type: "line", source: "ps_streets", paint: { "line-color": C.violet, "line-width": lw(7), "line-opacity": 0.28 } },
@@ -144,17 +167,23 @@ export function layerSpecs(): LayerSpecification[] {
     { id: "x-pmr-dash", type: "line", source: "pmr", filter: ["==", PMR_STATUS, "unknown"], paint: { "line-color": C.unknown, "line-width": lw(2.2), "line-dasharray": [2, 1.5] } },
     { id: "x-paths", type: "line", source: "osm_paths", paint: { "line-color": C.ink2, "line-width": lw(2.2) } },
     { id: "x-paths-dash", type: "line", source: "osm_paths", paint: { "line-color": C.unknown, "line-width": lw(2.2), "line-dasharray": [1.6, 1.4] } },
-    { id: "x-ramps", type: "circle", source: "ramps", paint: { "circle-radius": radius(4), "circle-color": rampColor, "circle-stroke-color": ["case", ["==", ["get", "presence"], "missing"], C.paper, C.bad], "circle-stroke-width": ["case", ["in", ["get", "condition"], ["literal", ["poor", "very_poor", "non_compliant"]]], 2, steepRamp, 2, ["==", ["get", "presence"], "missing"], 1.2, 0] } },
-    { id: "x-kerbs", type: "circle", source: "osm_points", filter: kindFilter("kerb"), paint: { "circle-radius": radius(3), "circle-color": kerbColor, "circle-stroke-color": C.paper, "circle-stroke-width": 0.8 } },
-    { id: "x-crossings", type: "circle", source: "osm_points", filter: kindFilter("crossing"), paint: { "circle-radius": radius(5), "circle-color": ["case", ["==", ["get", "kerb_status"], "undocumented"], C.paper, crossingColor], "circle-stroke-color": ["case", ["==", ["get", "kerb_status"], "undocumented"], C.unknown, C.paper], "circle-stroke-width": ["case", ["==", ["get", "kerb_status"], "undocumented"], 1.8, 1.2] } },
-    { id: "x-barriers", type: "circle", source: "osm_points", filter: kindFilter("barrier"), paint: { "circle-radius": radius(3.5), "circle-color": ["case", ["==", ["get", "wheelchair"], "no"], C.bad, C.ink], "circle-stroke-color": C.paper, "circle-stroke-width": 1 } },
-    { id: "x-places", type: "circle", source: "osm_points", filter: ["all", kindFilter("place"), ["!=", ["get", "name"], null]], paint: { "circle-radius": radius(3.6), "circle-color": ["case", ["any", ["==", ["get", "wheelchair"], null], ["==", ["get", "wheelchair"], "limited"]], C.paper, placeColor], "circle-stroke-color": placeColor, "circle-stroke-width": ["case", ["==", ["get", "wheelchair"], null], 1.2, 1.8] } },
-    { id: "x-entrances", type: "circle", source: "osm_points", filter: kindFilter("entrance"), paint: { "circle-radius": radius(4.2), "circle-color": ["match", ["to-string", ["get", "step_free"]], "true", C.good, "false", C.bad, C.paper], "circle-stroke-color": ["match", ["to-string", ["get", "step_free"]], "true", C.paper, "false", C.paper, C.unknown], "circle-stroke-width": 1.6 } },
-    { id: "x-ps", type: "circle", source: "ps_labels", filter: ["!=", ["get", "validation"], "disputed"], paint: { "circle-radius": zoomScaled([1.44, 3.2, 6.4], PS_SIZE), "circle-color": ["case", ["==", ["get", "validation"], "unvalidated"], C.paper, psColor], "circle-stroke-color": ["case", ["==", ["get", "validation"], "unvalidated"], psColor, C.paper], "circle-stroke-width": 1.4 } },
+    { id: "x-ramps", type: "circle", minzoom: 13.5, source: "ramps", paint: { "circle-radius": radius(4), "circle-color": rampColor, "circle-stroke-color": ["case", ["==", ["get", "presence"], "missing"], C.paper, C.bad], "circle-stroke-width": ["case", ["in", ["get", "condition"], ["literal", ["poor", "very_poor", "non_compliant"]]], 2, steepRamp, 2, ["==", ["get", "presence"], "missing"], 1.2, 0] } },
+    { id: "x-kerbs", type: "circle", minzoom: 15, source: "osm_points", filter: kindFilter("kerb"), paint: { "circle-radius": radius(3), "circle-color": kerbColor, "circle-stroke-color": C.paper, "circle-stroke-width": 0.8 } },
+    { id: "x-crossings", type: "circle", minzoom: 14, source: "osm_points", filter: kindFilter("crossing"), paint: { "circle-radius": radius(5), "circle-color": ["case", ["==", ["get", "kerb_status"], "undocumented"], C.paper, crossingColor], "circle-stroke-color": ["case", ["==", ["get", "kerb_status"], "undocumented"], C.unknown, C.paper], "circle-stroke-width": ["case", ["==", ["get", "kerb_status"], "undocumented"], 1.8, 1.2] } },
+    { id: "x-barriers", type: "circle", minzoom: 14, source: "osm_points", filter: kindFilter("barrier"), paint: { "circle-radius": radius(3.5), "circle-color": ["case", ["==", ["get", "wheelchair"], "no"], C.bad, C.ink], "circle-stroke-color": C.paper, "circle-stroke-width": 1 } },
+    { id: "x-places", type: "circle", minzoom: 15, source: "osm_points", filter: ["all", kindFilter("place"), ["!=", ["get", "name"], null]], paint: { "circle-radius": radius(3.6), "circle-color": ["case", ["any", ["==", ["get", "wheelchair"], null], ["==", ["get", "wheelchair"], "limited"]], C.paper, placeColor], "circle-stroke-color": placeColor, "circle-stroke-width": ["case", ["==", ["get", "wheelchair"], null], 1.2, 1.8] } },
+    { id: "x-entrances", type: "circle", minzoom: 15, source: "osm_points", filter: kindFilter("entrance"), paint: { "circle-radius": radius(4.2), "circle-color": ["match", ["to-string", ["get", "step_free"]], "true", C.good, "false", C.bad, C.paper], "circle-stroke-color": ["match", ["to-string", ["get", "step_free"]], "true", C.paper, "false", C.paper, C.unknown], "circle-stroke-width": 1.6 } },
+    { id: "x-ps", type: "circle", minzoom: 13.5, source: "ps_labels", filter: ["!=", ["get", "validation"], "disputed"], paint: { "circle-radius": zoomScaled([1.44, 3.2, 6.4], PS_SIZE), "circle-color": ["case", ["==", ["get", "validation"], "unvalidated"], C.paper, psColor], "circle-stroke-color": ["case", ["==", ["get", "validation"], "unvalidated"], psColor, C.paper], "circle-stroke-width": 1.4 } },
     { id: "x-survey", type: "circle", source: "survey_targets", paint: { "circle-radius": ["interpolate", ["linear"], ["get", "trips_through"], 1, 6, 20, 11, 80, 18], "circle-color": C.violet, "circle-opacity": 0.85, "circle-stroke-color": C.paper, "circle-stroke-width": 2 } },
     { id: "x-evidence", type: "circle", source: "evidence", paint: { "circle-radius": radius(4.6), "circle-color": ["match", ["get", "status"], "agreeing", EVIDENCE_COLORS.agreeing, "single", EVIDENCE_COLORS.single, "conflicting", EVIDENCE_COLORS.conflicting, "outdated", EVIDENCE_COLORS.outdated, C.paper], "circle-stroke-color": ["match", ["get", "status"], "unknown", EVIDENCE_COLORS.unknown, C.paper], "circle-stroke-width": ["match", ["get", "status"], "unknown", 1.8, 1] } },
     { id: "x-weak", type: "circle", source: "weak_links", paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 13, ["interpolate", ["linear"], ["get", "metres"], 0, 3, 2000, 7], 17, ["interpolate", ["linear"], ["get", "metres"], 0, 6, 2000, 14]], "circle-color": ["match", ["get", "role"], "fix", C.bad, C.ink], "circle-opacity": 0.9, "circle-stroke-color": C.paper, "circle-stroke-width": 1.5 } },
     { id: "x-disagree", type: "circle", source: "disagreements", paint: { "circle-radius": radius(6), "circle-color": C.paper, "circle-stroke-color": C.ink, "circle-stroke-width": 2.6 } },
+    { id: "w-route-alt-casing", type: "line", source: "routes", filter: ["!", ["get", "selected"]], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#ffffff", "line-width": ["interpolate", ["linear"], ["zoom"], 13, 5, 17, 11] } },
+    { id: "w-route-alt", type: "line", source: "routes", filter: ["!", ["get", "selected"]], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ROUTE_ALT, "line-width": ["interpolate", ["linear"], ["zoom"], 13, 3, 17, 7] } },
+    { id: "w-route-casing", type: "line", source: "routes", filter: ["get", "selected"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ROUTE_CASING, "line-width": ["interpolate", ["linear"], ["zoom"], 13, 6, 17, 13] } },
+    { id: "w-route", type: "line", source: "routes", filter: ["get", "selected"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ROUTE_MAIN, "line-width": ["interpolate", ["linear"], ["zoom"], 13, 4, 17, 9] } },
+    { id: "w-notes", type: "circle", source: "notes", minzoom: 13.5, paint: { "circle-radius": radius(5.5), "circle-color": ["match", ["get", "kind"], "unknown_crossing", C.paper, "steep", "#e5953d", "no_sidewalk", C.unknown, C.bad], "circle-stroke-color": ["match", ["get", "kind"], "unknown_crossing", C.ink, C.paper], "circle-stroke-width": 2 } },
+    { id: "w-hover", type: "circle", source: "hover", paint: { "circle-radius": 8, "circle-color": "#ffc83d", "circle-stroke-color": C.ink, "circle-stroke-width": 2.5 } },
     { id: "x-circle-fill", type: "fill", source: "circles", filter: ["!=", ["get", "id"], "live"], paint: { "fill-color": ["match", ["get", "id"], "a", C.brand, C.violet], "fill-opacity": 0.07 } },
     { id: "x-circle-line", type: "line", source: "circles", paint: { "line-color": ["match", ["get", "id"], "a", C.brand, "live", C.ink3, C.violet], "line-width": ["match", ["get", "id"], "live", 1.2, 2], "line-dasharray": [2, 1] } },
     { id: "x-sel-line", type: "line", source: "selection", filter: ["==", ["geometry-type"], "LineString"], paint: { "line-color": "#ffc83d", "line-width": lw(7), "line-opacity": 0.95 } },
@@ -188,7 +217,7 @@ const VISIBILITY: Record<string, LayerKey | "always"> = {
   "x-disagree": "disagree",
 };
 
-const SOURCES = ["regions", "weak_links", "evidence", "disagreements", "survey_targets", "coverage", "ps_streets", "sidewalks", "pmr", "osm_paths", "ramps", "osm_points", "ps_labels", "circles", "selection"];
+const SOURCES = ["routes", "notes", "hover", "regions", "weak_links", "evidence", "disagreements", "survey_targets", "coverage", "ps_streets", "sidewalks", "pmr", "osm_paths", "ramps", "osm_points", "ps_labels", "circles", "selection"];
 
 export function ExploreMap(props: ExploreMapProps) {
   const container = useRef<HTMLDivElement>(null);
@@ -197,10 +226,13 @@ export function ExploreMap(props: ExploreMapProps) {
   const geo = useRef<Record<string, GeoJSON.FeatureCollection>>({});
   const [ready, setReady] = useState(false);
   const sheetInset = useSheetInset();
+  const pad = props.padding;
   useEffect(() => {
-    // Keep the camera's focus above the mobile bottom sheet.
-    mapRef.current?.setPadding({ top: 0, left: 0, right: 0, bottom: Math.min(sheetInset, (mapRef.current?.getContainer().clientHeight ?? 0) * 0.7) });
-  }, [ready, sheetInset]);
+    // Keep the camera's focus on the part of the map not covered by panels or the mobile sheet.
+    const h = mapRef.current?.getContainer().clientHeight ?? 0;
+    const bottom = Math.min(Math.max(sheetInset, pad?.bottom ?? 0), h * 0.7);
+    mapRef.current?.setPadding({ top: pad?.top ?? 0, left: pad?.left ?? 0, right: pad?.right ?? 0, bottom });
+  }, [ready, sheetInset, pad?.top, pad?.left, pad?.right, pad?.bottom]);
   const [basemapFailed, setBasemapFailed] = useState(false);
 
   useEffect(() => {
@@ -212,7 +244,7 @@ export function ExploreMap(props: ExploreMapProps) {
     let cancelled = false;
     let handle: MlMap | null = null;
     const p = latest.current;
-    const start = p.region ? { bounds: [[p.region.bbox[0], p.region.bbox[1]], [p.region.bbox[2], p.region.bbox[3]]] as [[number, number], [number, number]] } : { center: [-40, 45] as [number, number], zoom: 2 };
+    const start = p.initial ? { center: p.initial.center, zoom: p.initial.zoom } : p.region ? { bounds: [[p.region.bbox[0], p.region.bbox[1]], [p.region.bbox[2], p.region.bbox[3]]] as [[number, number], [number, number]] } : { center: [-40, 45] as [number, number], zoom: 2 };
     createBaseMap(
       container.current!,
       { ...start, maxZoom: 20, minZoom: 1.5 },
@@ -238,6 +270,11 @@ export function ExploreMap(props: ExploreMapProps) {
           cur.onPlace([e.lngLat.lng, e.lngLat.lat]);
           return;
         }
+        const routeHit = map.getLayer("w-route-alt") ? map.queryRenderedFeatures([[e.point.x - 6, e.point.y - 6], [e.point.x + 6, e.point.y + 6]], { layers: ["w-route-alt"] })[0] : undefined;
+        if (routeHit && cur.onRouteClick) {
+          cur.onRouteClick(String(routeHit.properties?.id));
+          return;
+        }
         const pad = 6;
         const box: [[number, number], [number, number]] = [
           [e.point.x - pad, e.point.y - pad],
@@ -255,13 +292,17 @@ export function ExploreMap(props: ExploreMapProps) {
         }
         const regionHit = map.queryRenderedFeatures(e.point, { layers: ["x-region-fill"] })[0];
         if (regionHit && regionHit.properties?.id !== cur.region?.id) cur.onRegionClick(String(regionHit.properties?.id));
-        else cur.onSelect(null);
+        else {
+          cur.onSelect(null);
+          cur.onEmptyClick?.([e.lngLat.lng, e.lngLat.lat]);
+        }
       });
       map.on("moveend", () => {
         const c = map.getCenter();
         latest.current.onMoveEnd([c.lng, c.lat], map.getZoom());
       });
-      for (const id of Object.keys(INTERACTIVE)) {
+      latest.current.onMapReady?.(map);
+      for (const id of [...Object.keys(INTERACTIVE), "w-route-alt"]) {
         map.on("mouseenter", id, () => (map.getCanvas().style.cursor = "pointer"));
         map.on("mouseleave", id, () => (map.getCanvas().style.cursor = ""));
       }
@@ -337,13 +378,15 @@ export function ExploreMap(props: ExploreMapProps) {
     };
   }, [ready, props.regions]);
 
-  // Region data.
+  // Region data. Layers arrive one by one, so only re-upload sources whose data changed.
+  const uploaded = useRef(new Map<string, DecodedLayer | null>());
   useEffect(() => {
     if (!ready) return;
     const d = props.data;
-    setData("coverage", d.coverage ? toGeoJsonCached(d.coverage) : EMPTY);
-    for (const id of ["osm_paths", "osm_points", "ps_labels", "ps_streets", "ramps", "sidewalks", "survey_targets", "disagreements", "evidence", "weak_links"]) {
-      const layer = d[id];
+    for (const id of ["coverage", "osm_paths", "osm_points", "ps_labels", "ps_streets", "ramps", "sidewalks", "survey_targets", "disagreements", "evidence", "weak_links"]) {
+      const layer = d[id] ?? null;
+      if (uploaded.current.has(id) && uploaded.current.get(id) === layer) continue;
+      uploaded.current.set(id, layer);
       setData(id, layer ? toGeoJsonCached(layer) : EMPTY);
     }
   }, [ready, props.data]);
@@ -387,13 +430,54 @@ export function ExploreMap(props: ExploreMapProps) {
     });
   }, [ready, props.circles]);
 
+  // Trip paths, notes along the selected one, and the highlighted point.
+  useEffect(() => {
+    if (!ready) return;
+    const routes = [...(props.routes ?? [])].sort((x, y) => Number(x.selected) - Number(y.selected));
+    setData("routes", { type: "FeatureCollection", features: routes.map((r) => ({ type: "Feature", properties: { id: r.id, selected: r.selected }, geometry: { type: "LineString", coordinates: r.coords } })) });
+  }, [ready, props.routes]);
+  useEffect(() => {
+    if (!ready) return;
+    setData("notes", { type: "FeatureCollection", features: (props.notes ?? []).map((n) => ({ type: "Feature", properties: { kind: n.kind }, geometry: { type: "Point", coordinates: [n.lon, n.lat] } })) });
+  }, [ready, props.notes]);
+  useEffect(() => {
+    if (!ready) return;
+    const h = props.hover;
+    setData("hover", h ? { type: "FeatureCollection", features: [{ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: h } }] } : EMPTY);
+  }, [ready, props.hover]);
+
+  // Pins: HTML markers so they read as places, not data.
+  const pinKey = JSON.stringify(props.pins ?? []);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!ready || !map) return;
+    const pins = JSON.parse(pinKey) as NonNullable<ExploreMapProps["pins"]>;
+    let cancelled = false;
+    const markers: Array<{ remove: () => void }> = [];
+    import("maplibre-gl").then((ml) => {
+      if (cancelled) return;
+      for (const p of pins) {
+        const el = document.createElement("div");
+        el.setAttribute("role", "img");
+        el.setAttribute("aria-label", p.label);
+        el.innerHTML = p.id === "from" ? PIN_FROM : p.id === "me" ? PIN_ME : PIN_PLACE;
+        el.style.pointerEvents = "none";
+        markers.push(new ml.Marker({ element: el, anchor: p.id === "from" || p.id === "me" ? "center" : "bottom" }).setLngLat([p.lon, p.lat]).addTo(map));
+      }
+    });
+    return () => {
+      cancelled = true;
+      for (const m of markers) m.remove();
+    };
+  }, [ready, pinKey]);
+
   // Camera.
   useEffect(() => {
     const map = mapRef.current;
     const t = props.flyTo;
     if (!ready || !map || !t) return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (t.bounds) map.fitBounds(t.bounds, { padding: 40, duration: reduce ? 0 : 900 });
+    if (t.bounds) map.fitBounds(t.bounds, { padding: 48, maxZoom: 17.5, duration: reduce ? 0 : 900 });
     else map.flyTo({ center: t.center, zoom: t.zoom ?? 17, duration: reduce ? 0 : 900 });
   }, [ready, props.flyTo]);
 

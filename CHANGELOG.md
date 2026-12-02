@@ -4,6 +4,29 @@ All notable changes to AccessMap. Dates are 2026.
 
 ## [2.1.0-dev] — unreleased (branch `feature/accessmap-v2`) — map-first, multi-source product
 
+### Changed (product-first map workspace, 2026-12-02)
+- `/` is now the product: a full-screen map workspace instead of a landing page. Floating
+  search, place cards, directions, "Your needs" preferences, plain-language "Map details",
+  a coverage chip, map controls (location on request, zoom) and a menu for optional tools and
+  documentation. Phones: floating search and a three-height bottom sheet.
+- Navigation reduced to Map, How it works and About. `/explore` and `/journey` links redirect
+  into the workspace with the same place or trip.
+- Directions use the person's own preferences (`lib/preferences.ts`): hard constraints in a
+  strict search, relaxed to "break as few as possible" with a clear notice when nothing fits;
+  candidates from that search, the fixed profiles and the approximate multi-objective front
+  are merged (>= 90% shared length) and ranked by the same preference cost (`lib/trip.ts`).
+- Trip planning runs in a Web Worker with a fast first answer and the trade-off search after.
+- Place search gains type-ahead: every typed word must match, the last may be unfinished.
+- Region data loads progressively (street data first); unchanged map sources are not
+  re-uploaded; point layers have zoom thresholds.
+- Derived street names for sidewalks and crossings (`accessmap/street_names.py`, stored as
+  `edges.street`, never overwriting OSM names) so paths can be described "via Broadway".
+- Faster first answer for a trip opened from a link (0.65–0.75 s instead of 2.3–11.8 s in
+  headless measurements): on-demand region files, map data paused while planning, place
+  indexes loaded only while typing.
+- Removed: the landing-page demos, the guided tour, and the separate explorer and journey
+  pages (their features live in the workspace).
+
 ### Added (signature experiences)
 - Trade-offs on `/journey`: the Pareto front of each trip (distance, climbing, documented
   barriers, unknowns), computed in the browser with a label-setting search that reproduces the

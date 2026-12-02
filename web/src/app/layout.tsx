@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Atkinson_Hyperlegible_Mono, Atkinson_Hyperlegible_Next } from "next/font/google";
 
-import { FooterGate } from "@/components/footer-gate";
+import { FooterGate, HeaderGate } from "@/components/footer-gate";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 
@@ -25,11 +25,11 @@ const mono = Atkinson_Hyperlegible_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "AccessMap — sidewalk accessibility data, examined honestly",
+    default: "AccessMap: sidewalk accessibility map",
     template: "%s · AccessMap",
   },
   description:
-    "Explore 72,224 measured sidewalk segments in Amsterdam and 6,425 crowd-labelled US addresses. Transparent accessibility criteria, reproducible evaluation, and clear limits.",
+    "Search a place and see what is documented about the sidewalks, crossings, curbs and slopes around it. Compare paths by stairs, raised curbs, inclines and what nobody has recorded.",
   applicationName: "AccessMap",
 };
 
@@ -49,7 +49,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         >
           Skip to content
         </a>
-        <SiteHeader />
+        <HeaderGate>
+          <SiteHeader />
+        </HeaderGate>
         <main id="main" tabIndex={-1} className="flex flex-1 flex-col outline-none">
           {children}
         </main>

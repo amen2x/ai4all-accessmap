@@ -7,7 +7,8 @@ Usage::
 
 Writes ``web/public/data/regions/<id>/graph.json`` (``accessmap-graph/1``),
 ``web/public/data/graphs.json`` (summary + grade validation),
-``web/src/lib/__fixtures__/routing_parity.json`` and ``reports/metrics/graph_report.json``.
+``web/src/lib/__fixtures__/routing_parity.json``, ``reports/metrics/graph_report.json`` and
+``reports/metrics/street_name_samples.json`` (derived street names, ``accessmap.street_names``).
 
 Elevation: USGS 3DEP (about 1 m) in US regions and AHN4 DTM (0.5 m) in the Netherlands,
 with AWS Terrain Tiles as a fallback for samples without a high-resolution value. Edges
@@ -258,6 +259,71 @@ def connector_samples(gj: dict[str, Any], k: int = 20) -> list[dict[str, Any]]:
     return out
 
 
+STREET_GROUPS = {
+    "sidewalk": ("sidewalk",),
+    "crossing": ("crossing",),
+    "footway_path_steps": ("footway", "path", "steps"),
+    "street_sidewalk": ("street_sidewalk",),
+}
+
+
+def street_coverage(gj: dict[str, Any]) -> dict[str, Any]:
+    """Share of edge length (and edges) with a name, before (OSM ``name`` only) and after
+    (OSM ``name`` or the derived ``street``), per group of edge kinds."""
+    e, kinds = gj["edges"], gj["vocab"]["kind"]
+    out: dict[str, Any] = {}
+    for group, ks in STREET_GROUPS.items():
+        idx = [i for i in range(len(e["a"])) if kinds[e["kind"][i]] in ks]
+        total = sum(e["length_dm"][i] for i in idx)
+        osm_named = [i for i in idx if e["name"][i]]
+        derived = [i for i in idx if not e["name"][i] and e["street"][i] >= 0]
+        osm_l = sum(e["length_dm"][i] for i in osm_named)
+        der_l = sum(e["length_dm"][i] for i in derived)
+        out[group] = {
+            "edges": len(idx),
+            "km": round(total / 10000, 2),
+            "named_length_share_before": round(osm_l / total, 4) if total else None,
+            "named_length_share_after": round((osm_l + der_l) / total, 4) if total else None,
+            "named_edges_before": len(osm_named),
+            "named_edges_after": len(osm_named) + len(derived),
+        }
+    return out
+
+
+def street_samples(gj: dict[str, Any], matches: list[Any], k: int = 8) -> list[dict[str, Any]]:
+    """k random derived street names (seed 42) with their distance and angle, for spot checks."""
+    idx = [i for i, m in enumerate(matches) if m is not None]
+    if not idx:
+        return []
+    rng = np.random.default_rng(42)
+    pick = sorted(int(i) for i in rng.choice(idx, size=min(k, len(idx)), replace=False))
+    e, scale, out = gj["edges"], gj["coord_scale"], []
+    for i in pick:
+        m = matches[i]
+        flat, x, y, pts = gj["lines"][i], 0, 0, []
+        for j in range(0, len(flat), 2):
+            x += flat[j]
+            y += flat[j + 1]
+            pts.append((x / scale, y / scale))
+        mid = pts[len(pts) // 2]
+        assert gj["vocab"]["street"][e["street"][i]] == m.name
+        out.append(
+            {
+                "edge": i,
+                "kind": gj["vocab"]["kind"][e["kind"][i]],
+                "osm": e["osm"][i],
+                "street": m.name,
+                "distance_m": m.distance_m,
+                "angle_deg": m.angle_deg,
+                "intersects": m.intersects,
+                "length_m": e["length_dm"][i] / 10,
+                "lon": round(mid[0], 6),
+                "lat": round(mid[1], 6),
+            }
+        )
+    return out
+
+
 def _r(x: float | None) -> float | None:
     return None if x is None or math.isnan(x) else round(x, 3)
 
@@ -386,6 +452,7 @@ def main(argv: list[str] | None = None) -> int:
         "validation_previous_terrarium": {},
         "change_vs_terrarium": {},
         "connectivity": {},
+        "street_names": {},
     }
     if args.only and summary_path.exists():
         previous = json.loads(summary_path.read_text(encoding="utf-8"))
@@ -395,6 +462,7 @@ def main(argv: list[str] | None = None) -> int:
             "validation_previous_terrarium",
             "change_vs_terrarium",
             "connectivity",
+            "street_names",
         ):
             summary[key] = previous.get(key, {})
     cases: list[dict[str, Any]] = []
@@ -402,6 +470,10 @@ def main(argv: list[str] | None = None) -> int:
     samples_path = paths.METRICS / "connector_samples.json"
     if args.only and samples_path.exists():
         samples = json.loads(samples_path.read_text(encoding="utf-8")).get("regions", {})
+    street_spot: dict[str, Any] = {}
+    street_path = paths.METRICS / "street_name_samples.json"
+    if args.only and street_path.exists():
+        street_spot = json.loads(street_path.read_text(encoding="utf-8")).get("regions", {})
     for region in chosen:
         print(f"\n== {region.id}")
         elements, meta = osm.fetch(region)
@@ -485,6 +557,9 @@ def main(argv: list[str] | None = None) -> int:
             **connectivity(region.id, gj),
         }
         samples[region.id] = connector_samples(gj)
+        summary["street_names"][region.id] = street_coverage(gj)
+        street_spot[region.id] = street_samples(gj, stats["street_matches"])
+        print(f"  street names {summary['street_names'][region.id]}")
         print(f"  connectivity {summary['connectivity'][region.id]}")
         summary["change_vs_terrarium"][region.id] = compare_grades(gj, old_gj)
         print(
@@ -509,6 +584,13 @@ def main(argv: list[str] | None = None) -> int:
         "Project Sidewalk grades are themselves computed from elevation data, so agreement shows consistency between "
         "elevation pipelines, not field-measured accuracy. In flat Amsterdam, street grades of about 1% are near the noise level."
     )
+    summary["street_names_note"] = (
+        "edges.street is a derived street name (index into vocab.street, -1 = none) for edges without "
+        "an OSM name: sidewalks/footways/paths/steps take the nearest named street centreline within "
+        "20 m of the edge midpoint at most 30 degrees off parallel; crossings take the street they "
+        "intersect (or within 12 m, at least 60 degrees to the crossing); a different street within "
+        "2 m of the winner leaves the edge unnamed. Shares are by edge length."
+    )
     summary["connectivity_note"] = (
         "Crossing connectors join the sidewalks on both sides of a road at crossings that OSM maps only as a "
         "node on the road (no crossing way): nearest sidewalk/footway/path vertex on each side within 20 m, at least "
@@ -522,6 +604,15 @@ def main(argv: list[str] | None = None) -> int:
         {
             "note": "Synthetic crossing connectors sampled for manual spot checks.",
             "regions": samples,
+        },
+    )
+    write_json(
+        street_path,
+        {
+            "note": "Derived street names (edges.street, accessmap.street_names) sampled at random "
+            "(seed 42) for manual spot checks: distance from the edge midpoint to the street "
+            "centreline segment and the undirected angle between them.",
+            "regions": street_spot,
         },
     )
     write_json(paths.METRICS / "graph_report.json", summary)

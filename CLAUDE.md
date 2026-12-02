@@ -1,32 +1,30 @@
 # CLAUDE.md — persistent instructions for AccessMap
 
 ## Product direction (read first)
-AccessMap is a **map-first accessibility-infrastructure product**, not a presentation of the
-original AI4ALL research. It answers questions such as "is there a curb ramp at this corner?",
-"what could get in the way around here?" and "how much does the map actually know?" by
-combining independent sources, checking them against each other, and showing unknowns as
-unknown. Core surfaces:
+AccessMap is a **map application for pedestrian accessibility**, built like a consumer mapping
+product: people open it and use it immediately. The computer science (multi-objective search,
+evidence classification, spatial analysis) works behind a simple interface. Research material is
+optional documentation, never the main experience. It answers questions such as "is there a curb
+ramp at this corner?", "which way avoids stairs and steep hills?" and "how much does the map
+actually know here?", and shows unknowns as unknown.
 
-- `/explore`: the product. One map for every source, feature details with evidence types,
-  area analysis (150–800 m), comparison of two spots, location search, live OSM mode anywhere.
-- `/journey`: "Same destination, different journey": four profile-based paths on a real
-  pedestrian graph (shortest, gentle slopes, avoid steps, only documented step-free), slope
-  colouring, 3D terrain and elevation profiles.
-- Home page: "typical map vs what is documented" reveal, the "Same trip. Different needs." journey
-  demo, real destinations ("last 300 m"), and an 8-step guided tour (`/explore?tour=1`).
-- Regions: Amsterdam ×2, Seattle, Washington DC, New York (NYC DOT measured ramps). Entrances
-  (OSM `entrance=*`) come from a separate Overpass query so the main query cache is stable.
-- `/divide`: "the accessibility divide": Seattle's 13 districts compared on the city's own
-  sidewalk/ramp inventory with block-bootstrap CIs (records, not residents).
-- `/coverage`: how complete each region's documentation is (H3 hex grid) and survey priorities.
-- `/survey`: survey-budget simulator (strategies vs random on held-out trips). Always labelled
-  a simulation: surveying makes a place known, not accessible.
-- Journeys also show Pareto trade-offs (`accessmap/pareto.py` ↔ `web/src/lib/pareto.ts`, parity
-  fixture `pareto_parity.json`); the UI must keep stating that the front is approximate.
-- Explorer analysis layers: survey targets, disagreements, evidence status (`evidence.json`,
-  rules R0–R6), weak links (`weak_links.json` from `pipeline.build_network`).
-- `/methodology`: sources, evidence model, algorithms, new experiments (X1/X2), and the
-  research archive (v1 pages: `/amsterdam`, `/check`, `/addresses`, `/research`).
+- `/` is the product: one full-screen map workspace (`web/src/components/map/workspace.tsx`).
+  Floating search (local place index with type-ahead; Nominatim only on explicit request),
+  place cards ("Around here" summary + full area report), directions with mobility
+  preferences ("Your needs", `lib/preferences.ts`) and candidate paths (`lib/trip.ts`, run in a
+  Web Worker via `lib/trip-client.ts`), feature details, "Map details" layers in plain
+  language, coverage chip, menu with tools and docs. Phones: floating search + bottom sheet.
+  All shareable state is in the URL (`lib/workspace-state.ts`).
+- Old links: `/explore` and `/journey` redirect into the workspace (`fromLegacy`).
+- Optional tools (from the menu): `/survey` (survey-budget simulator, always labelled a
+  simulation), `/coverage`, `/divide` (Seattle districts on the city's own records).
+- Documentation: `/methodology` ("How it works"), `/about` (credits), research archive (v1
+  pages `/amsterdam`, `/check`, `/addresses`, `/research`).
+- Regions: Amsterdam ×2, Seattle, Washington DC, New York; outside them, OpenStreetMap is
+  loaded on demand around a place (explicit action only).
+- Path comparison never says a path is accessible, safe or recommended. "Best fit for your
+  settings" means only: keeps every hard preference, judged on documented data. Every result
+  shows unknowns and the disclaimer; the multi-objective front is approximate (say so).
 
 Prefer work that makes the product more useful or more trustworthy: new sources and regions,
 validation of sources against each other, better search, better analysis tools, and
@@ -99,8 +97,9 @@ See DEVELOPMENT.md. Short version:
 - MapLibre worker is served from `public/vendor/` (copied by `scripts/copy-maplibre-worker.mjs`);
   `maplibre-gl.css` forces `position: relative` on map containers, so size them explicitly.
 
-- Audience: non-technical visitors (incl. admissions readers) must understand the home page in
-  30 s without jargon; technical depth lives in /methodology. Do not fabricate motivations,
+- Audience: someone who just wants to get somewhere must be able to use the map without
+  reading anything first; no jargon in the workspace (no "Pareto", "profile", "R0–R6").
+  Technical depth lives in /methodology. Do not fabricate motivations,
   testimonials or impact; keep the AI4ALL team credit and the independent-continuation split.
 
 ## Updating docs

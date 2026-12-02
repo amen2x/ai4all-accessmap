@@ -1,13 +1,10 @@
 import type { Metadata } from "next";
 
-import { ExploreApp } from "@/components/explore/explore-app";
+import { LegacyRedirect } from "@/components/map/legacy-redirect";
 
-export const metadata: Metadata = {
-  title: "Explore",
-  description:
-    "Map of documented sidewalks, crossings, kerbs, barriers, crowd-audited problems and city curb-ramp records, with area analysis and comparison.",
-};
+export const metadata: Metadata = { title: "Map", robots: { index: false } };
 
+/** The explorer is now the map workspace at `/`; old links keep working. */
 export default function ExplorePage() {
-  return <ExploreApp />;
+  return <LegacyRedirect route="explore" />;
 }

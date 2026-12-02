@@ -3,12 +3,10 @@ import Link from "next/link";
 import { LogoMark } from "./logo";
 import { NavLinks } from "./nav-links";
 
+/** The map is the product; everything else is an optional tool or documentation. */
 export const NAV = [
-  { href: "/explore", label: "Explore" },
-  { href: "/journey", label: "Journeys" },
-  { href: "/divide", label: "Neighbourhoods" },
-  { href: "/coverage", label: "Coverage" },
-  { href: "/methodology", label: "Methodology" },
+  { href: "/", label: "Map" },
+  { href: "/methodology", label: "How it works" },
   { href: "/about", label: "About" },
 ] as const;
 
