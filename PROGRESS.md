@@ -1,6 +1,6 @@
 # Progress
 
-_Last updated: 2026-11-29 · branch `feature/accessmap-v2`_
+_Last updated: 2026-12-01 · branch `feature/accessmap-v2`_
 
 ## Direction
 On 2026-11-29 the owner redirected the project. AccessMap is now a **map-first,
@@ -15,7 +15,7 @@ remain available as a research archive.
 | Data platform | `pipeline.build_regions` fetches OSM (Overpass), Project Sidewalk, SDOT and DC GIS for 4 curated regions (Amsterdam ×2, Seattle, Washington DC), normalises them into one schema with evidence types, and writes one layer file per source per region plus H3 coverage and a gazetteer. Runs in ~40 s from cache. |
 | Experiments | `pipeline.run_source_experiments`: X1 cross-source agreement (all regions), X2 cross-city prediction (9,469 audited edges, 10 cities). Results in `reports/metrics/SOURCE_EXPERIMENTS.md` and `web/public/data/findings.json`. |
 | Signature experiences | Home reveal + destinations + guided tour; `/journey` (4 profiles on pedestrian graphs, slope colouring, 3D terrain, elevation profiles); survey priorities (`pipeline.build_survey`, coverage page + explorer layer). |
-| Web app | Routes `/` (product home), `/journey`, `/explore` (map, details, area analysis, comparison, search, live OSM mode), `/coverage`, `/methodology`, `/about`, plus archive routes `/amsterdam`, `/check`, `/addresses`, `/research`. All static. |
+| Web app | Routes `/` (product home), `/journey` (incl. Pareto trade-offs), `/survey` (budget simulator), `/explore` (map, details, area analysis, comparison, search, live OSM mode), `/coverage`, `/methodology`, `/about`, plus archive routes `/amsterdam`, `/check`, `/addresses`, `/research`. All static. |
 | Tests | pytest 80 incl. doctests (offline source/agreement tests included) · Vitest 160 (layer-codec parity, live-parser parity on real Overpass data, style-spec validation of every map layer, search, analysis, URL state) · Playwright 26 (13 scenarios × desktop/mobile) incl. explore, comparison, coverage, methodology, all axe-clean. |
 | CI | Python lint/tests; web lint/typecheck/test/build; e2e. |
 | Deployment | Prepared for Vercel (root `web/`, static). **Not deployed.** |
@@ -134,6 +134,29 @@ connectors barely change routing (detour ratios move by 0.002 or less, with the 
 reachability), so the real gap, especially in Amsterdam, is unmapped sidewalks, not missing
 crossings. Connector samples for spot checks: `reports/metrics/connector_samples.json`.
 
+## Evidence status, survey planner, trade-offs, weak links (2026-12-01)
+- **How sure are we?** (`accessmap/evidence.py`, `pipeline/build_evidence.py`): every corner with
+  ramp/kerb evidence gets a status from a fixed decision table (R0–R6): sources agree, one source,
+  conflict, outdated (before 2018), nothing recorded. No probabilities. Where a second source
+  exists it disagrees with an OSM step-free kerb in 4.7% (95% CI 4.1–5.4%, n = 4,230) and with an
+  OSM raised kerb in 23.5% (19.0–28.7%, n = 289), pooled over Amsterdam Centrum, Seattle and DC.
+  Seattle disagreements go with a newer city record (difference 44 points, block-bootstrap CI
+  32–55); DC shows no association. Explorer layer + Methodology `#certainty`.
+- **Survey planner** (`/survey`, `accessmap/survey_strategies.py`,
+  `pipeline/run_survey_experiment.py`): seven strategies plus random baselines (200 seeds),
+  chosen on training trips and scored on held-out trips (10 splits). Ranking by expected
+  resolved fraction (additive, exact) is the most robust at k = 10; greedy gains shrink out of
+  sample; proxies that ignore trips mostly do not help. Labelled a simulation throughout.
+- **Trade-offs** (`accessmap/pareto.py` ↔ `web/src/lib/pareto.ts`, parity fixture): Martins
+  label-setting over (length, climb, barriers, unknowns) with a 1.5× length bound and 8 labels per
+  junction. Against the uncapped search, recall is 6–100% and precision 53–100%, stated in the
+  UI and Methodology. A display filter (`lib/pareto-display.ts`) merges paths within 10 m/1% and
+  1 m climb so the list shows real choices. A* (same bound) matches Dijkstra's costs.
+- **Weak links** (`accessmap/network.py`, `pipeline/build_network.py`): bridges and fixes in the
+  documented step-free network, as an explorer layer (`weak_links.json`) and Methodology `#paths`.
+- CI on `1b8383a` failed: the style-spec test lacked the new `evidence` source. Fixed in the
+  next commit, which adds `weak_links` too.
+
 ## Performance (2026-11-30, production build, Pixel 7 emulation, 4× CPU throttle, Playwright)
 
 | Page | FCP | LCP | CLS | JS |
@@ -182,5 +205,7 @@ Lighthouse could not be run here: the auto-mode classifier denied running it via
    a PR. Needs the owner's OK for automation that opens PRs.
 4. **City-scale coverage:** PMTiles built with tippecanoe (needs WSL or Docker), once more
    regions or citywide layers are wanted.
-5. **X2 follow-up:** sidewalk-level features and effort-aware labels. Also a baseline check of
-   whether disagreements track data age, comparing against corners where sources agree.
+5. **X2 follow-up:** sidewalk-level features and effort-aware labels. (The data-age check is
+   done: see "Evidence status" above.)
+6. **Pareto in a Web Worker** if long trips on low-end devices show jank (2–32 ms in Node today).
+7. **Guided demo update** covering evidence status, trade-offs and the survey planner.

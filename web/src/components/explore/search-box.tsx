@@ -41,8 +41,10 @@ function useGazetteers(regions: RegionMeta[], activeRegion: string | null, enabl
     };
   }, []);
   useEffect(() => {
-    // Start once per attempt; status changes must not cancel the in-flight load.
-    if (!enabled || started.current === attempt) return;
+    // Start once per attempt; status changes must not cancel the in-flight load. Wait for the
+    // region list: starting with none would report "ready" with an empty gazetteer, and a query
+    // handed over in the URL would then run against nothing.
+    if (!enabled || !regions.length || started.current === attempt) return;
     started.current = attempt;
     queueMicrotask(() => mounted.current && setStatus("loading"));
     Promise.all(regions.map((r) => loadLayer(layerUrl(r.id, "gazetteer")).then((l) => (l ? gazetteerEntries(l, r.id) : []))))

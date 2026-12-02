@@ -102,6 +102,31 @@ test("journeys compare four profiles on real sidewalks", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("journeys show the trade-offs between paths", async ({ page }) => {
+  const errors = trackErrors(page);
+  await page.goto("/journey?preset=sea-library-hospital");
+  const paths = page.getByRole("radiogroup", { name: "Trade-off paths" });
+  await expect(paths).toBeVisible({ timeout: 30_000 });
+  expect(await paths.getByRole("radio").count()).toBeGreaterThan(1);
+  await paths.getByRole("radio").nth(1).click();
+  await expect(page.getByText(/^Showing: .*climb/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Elevation · Chosen trade-off/ })).toBeVisible();
+  await page.getByRole("radiogroup", { name: "Highlight a journey" }).getByRole("radio", { name: /Shortest walk/ }).click();
+  await expect(page.getByRole("heading", { name: /Elevation · Shortest walk/ })).toBeVisible();
+  await expectNoSeriousA11yViolations(page);
+  expect(errors).toEqual([]);
+});
+
+test("explore: weak links and evidence status explain themselves", async ({ page }) => {
+  const errors = trackErrors(page);
+  await page.goto("/explore?region=seattle-capitol-hill&layers=paths,weak&sel=weak:0");
+  await expect(page.getByText(/^Critical link/).first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("Step-free network behind it")).toBeVisible();
+  await page.goto("/explore?region=seattle-capitol-hill&layers=paths,evidence&sel=evidence:30");
+  await expect(page.getByText("Decision rule")).toBeVisible({ timeout: 30_000 });
+  expect(errors).toEqual([]);
+});
+
 test("guided tour walks through real places", async ({ page }) => {
   await page.goto("/explore?tour=1");
   const tour = page.getByRole("region", { name: "Guided tour" });
@@ -145,6 +170,9 @@ test("methodology renders sources, experiments and the research archive", async 
   await expect(page.getByRole("heading", { name: /X1 · How far do independent sources agree/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: /X2 · Can open street data predict/ })).toBeVisible();
   await expect(page.getByRole("heading", { name: /X3 · Could AccessMap estimate kerbs/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /How sure are we\? Evidence status/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Trade-offs and weak links/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Survey planning \(simulation\)/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Amsterdam PMR explorer/ })).toBeVisible();
   await expectNoSeriousA11yViolations(page);
   expect(errors).toEqual([]);

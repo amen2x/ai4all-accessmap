@@ -5,6 +5,16 @@ All notable changes to AccessMap. Dates are 2026.
 ## [2.1.0-dev] — unreleased (branch `feature/accessmap-v2`) — map-first, multi-source product
 
 ### Added (signature experiences)
+- Trade-offs on `/journey`: the Pareto front of each trip (distance, climbing, documented
+  barriers, unknowns), computed in the browser with a label-setting search that reproduces the
+  Python fronts exactly. Approximations and their measured recall/precision are stated. A*
+  for single profiles. Pick a trade-off to see it on the map and in the elevation profile.
+- "Weak links" explorer layer: critical links and candidate fixes in the documented step-free
+  network (graph bridges, connected components), with Methodology section.
+- "How sure are we?" explorer layer: a status per corner from a fixed decision table over
+  sources and dates, with Wilson-interval disagreement rates and a data-age test.
+- `/survey` planner: a budget slider comparing survey strategies with a random band on
+  held-out trips, with the chosen places on the map. Clearly labelled as a simulation.
 - Synthetic crossing connectors in the pedestrian graph: 173 across five regions, each flagged
   `synthetic`, with tests. They barely change routing, and the report states this honestly.
 - High-resolution elevation for journeys and slopes: USGS 3DEP 1 m in the US and AHN4 0.5 m in the

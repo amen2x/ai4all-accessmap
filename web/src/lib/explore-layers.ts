@@ -24,7 +24,7 @@ export const C = {
   violet: "#6b5b95",
 } as const;
 
-export type LayerKey = "evidence" | "entrances" | "disagree" | "survey" | "coverage" | "paths" | "crossings" | "kerbs" | "barriers" | "places" | "ps" | "psStreets" | "ramps" | "sidewalks" | "pmr";
+export type LayerKey = "weak" | "evidence" | "entrances" | "disagree" | "survey" | "coverage" | "paths" | "crossings" | "kerbs" | "barriers" | "places" | "ps" | "psStreets" | "ramps" | "sidewalks" | "pmr";
 
 export interface LegendItem {
   label: string;
@@ -42,6 +42,7 @@ export interface LayerDef {
 }
 
 export const LAYERS: LayerDef[] = [
+  { key: "weak", file: "weak_links", label: "Weak links", group: "Analysis", description: "Where the documented step-free network hangs on one link, and which steps, raised kerbs or barriers cut the most of it off. Computed from OpenStreetMap; unknown kerbs are kept in the network.", defaultOn: false },
   { key: "evidence", file: "evidence", label: "How sure are we?", group: "Analysis", description: "Every corner with ramp or kerb evidence, by how well it is supported: sources agreeing, a single source, conflicting, outdated, or nothing recorded.", defaultOn: false },
   { key: "disagree", file: "disagreements", label: "Sources disagree", group: "Analysis", description: "Corners where the city inventory, OpenStreetMap and Project Sidewalk contradict each other about the ramp. Worth checking on the ground.", defaultOn: false },
   { key: "survey", file: "survey_targets", label: "Survey priorities", group: "Analysis", description: "Unknown crossings, kerbs and streets that the most sample trips between real places depend on. Bigger = more trips.", defaultOn: false },
@@ -216,6 +217,11 @@ export const EVIDENCE_COLORS: Record<string, string> = {
   outdated: "#9a6a12",
   unknown: "#8f949b",
 };
+
+export const WEAK_LEGEND: LegendItem[] = [
+  { label: "Critical link: losing it cuts off 200 m or more", color: C.ink, shape: "dot" },
+  { label: "Step, raised kerb or barrier that cuts network off", color: C.bad, shape: "dot" },
+];
 
 export const EVIDENCE_LEGEND: LegendItem[] = [
   { label: "Two or more sources agree", color: EVIDENCE_COLORS.agreeing, shape: "dot" },

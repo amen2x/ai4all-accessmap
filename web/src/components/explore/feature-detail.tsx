@@ -176,6 +176,28 @@ function describe(layer: LayerKey, p: Props): { title: string; rows: Row[] } {
           { label: "Assessed", value: v(p.assessed) },
         ],
       };
+    case "weak": {
+      const m = typeof p.metres === "number" ? `${Math.round(p.metres as number).toLocaleString("en-US")} m` : null;
+      const ELEMENT: Record<string, string> = { steps: "Steps without a documented ramp", raised_kerb: "Raised kerb", barrier: "Barrier that blocks wheelchairs" };
+      if (p.role === "fix")
+        return {
+          title: `${ELEMENT[p.element as string] ?? "Excluded element"}${p.name ? `: ${p.name}` : ""}`,
+          rows: [
+            { label: "Step-free network it cuts off", value: m, evidence: "derived", note: "Length that would join the largest connected step-free network if this element were step-free (not counting the element itself)." },
+            { label: "Rank in this area", value: v(p.rank) },
+            { label: "Caveat", value: "Computed from OpenStreetMap tags. A mis-tagged step or kerb changes the result; nobody has checked this on the ground." },
+          ],
+        };
+      return {
+        title: `Critical link${p.name ? `: ${p.name}` : ""}`,
+        rows: [
+          { label: "Step-free network behind it", value: m, evidence: "derived", note: "If this one link were blocked or mis-mapped, this much documented step-free network would be cut off (the smaller side)." },
+          { label: "Path type", value: v(p.element) },
+          { label: "Rank in this area", value: v(p.rank) },
+          { label: "Caveat", value: "A graph bridge in the documented network. Links in a row along one corridor protect the same stretch." },
+        ],
+      };
+    }
     case "evidence": {
       const STATUS: Record<string, string> = {
         agreeing: "Two or more sources agree",

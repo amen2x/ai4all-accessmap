@@ -407,7 +407,7 @@ def build_region(region: regions.Region, refresh: bool) -> dict[str, Any]:
                         "survey_targets",
                         "disagreements",
                         "evidence",
-                        "network",
+                        "weak_links",
                         "survey_plans",
                     )
                     if (out_dir / f"{x}.json").exists()

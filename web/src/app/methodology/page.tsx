@@ -8,6 +8,7 @@ import { VOCAB } from "@/lib/regions";
 import { CertaintyMethod } from "./certainty";
 import { Findings } from "./findings";
 import { JourneysMethod } from "./journeys";
+import { PathsMethod } from "./paths";
 import { SurveyMethod } from "./survey";
 
 export const metadata: Metadata = {
@@ -86,6 +87,7 @@ export default function MethodologyPage() {
             ["coverage", "Coverage"],
             ["analysis", "Area analysis"],
             ["journeys", "Journeys & slopes"],
+            ["paths", "Trade-offs & weak links"],
             ["divide", "Neighbourhoods"],
             ["survey", "Survey planning"],
             ["search", "Search"],
@@ -242,6 +244,10 @@ export default function MethodologyPage() {
 
       <Section id="journeys" title="Journeys and slopes">
         <JourneysMethod />
+      </Section>
+
+      <Section id="paths" title="Trade-offs and weak links">
+        <PathsMethod />
       </Section>
 
       <Section id="divide" title="Neighbourhood comparison">

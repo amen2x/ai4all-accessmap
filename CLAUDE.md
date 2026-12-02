@@ -19,6 +19,12 @@ unknown. Core surfaces:
 - `/divide`: "the accessibility divide": Seattle's 13 districts compared on the city's own
   sidewalk/ramp inventory with block-bootstrap CIs (records, not residents).
 - `/coverage`: how complete each region's documentation is (H3 hex grid) and survey priorities.
+- `/survey`: survey-budget simulator (strategies vs random on held-out trips). Always labelled
+  a simulation: surveying makes a place known, not accessible.
+- Journeys also show Pareto trade-offs (`accessmap/pareto.py` ↔ `web/src/lib/pareto.ts`, parity
+  fixture `pareto_parity.json`); the UI must keep stating that the front is approximate.
+- Explorer analysis layers: survey targets, disagreements, evidence status (`evidence.json`,
+  rules R0–R6), weak links (`weak_links.json` from `pipeline.build_network`).
 - `/methodology`: sources, evidence model, algorithms, new experiments (X1/X2), and the
   research archive (v1 pages: `/amsterdam`, `/check`, `/addresses`, `/research`).
 
@@ -63,6 +69,10 @@ See DEVELOPMENT.md. Short version:
 - Source experiments: `python -m pipeline.run_source_experiments`
 - Pedestrian graphs + elevation: `python -m pipeline.build_graphs` (AWS Terrain Tiles, cached)
 - Survey priorities: `python -m pipeline.build_survey` (after build_graphs)
+- Evidence status: `python -m pipeline.build_evidence`; survey experiment:
+  `python -m pipeline.run_survey_experiment`; network + Pareto: `python -m pipeline.build_network`
+  (~2.5 min; `--no-exact` skips the uncapped comparison). Run build_regions after these to
+  register the files in index.json.
 - Neighbourhood comparison: `python -m pipeline.build_divide` (SDOT citywide, cached)
 - Source disagreements: `python -m pipeline.build_disagreements` (after build_regions; registers its layer in index.json)
 - v1/v2.0 pipeline: `python -m pipeline.fetch_data && python -m pipeline.build_web_data`

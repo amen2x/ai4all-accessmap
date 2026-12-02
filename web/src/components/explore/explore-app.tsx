@@ -12,6 +12,7 @@ import {
   DISAGREE_LEGEND,
   ENTRANCE_LEGEND,
   EVIDENCE_LEGEND,
+  WEAK_LEGEND,
   COVERAGE_LEGEND,
   CROSSING_LEGEND,
   KERB_LEGEND,
@@ -49,6 +50,7 @@ const LEGENDS: Partial<Record<LayerKey, LegendItem[]>> = {
   disagree: DISAGREE_LEGEND,
   entrances: ENTRANCE_LEGEND,
   evidence: EVIDENCE_LEGEND,
+  weak: WEAK_LEGEND,
   coverage: COVERAGE_LEGEND,
   crossings: CROSSING_LEGEND,
   kerbs: KERB_LEGEND,
@@ -60,7 +62,7 @@ const LEGENDS: Partial<Record<LayerKey, LegendItem[]>> = {
   pmr: PMR_LEGEND,
 };
 
-const DATA_FILES = ["osm_paths", "osm_points", "ps_labels", "ps_streets", "ramps", "sidewalks", "coverage", "survey_targets", "disagreements", "evidence"] as const;
+const DATA_FILES = ["osm_paths", "osm_points", "ps_labels", "ps_streets", "ramps", "sidewalks", "coverage", "survey_targets", "disagreements", "evidence", "weak_links"] as const;
 
 type Load = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; index: RegionsIndex };
 

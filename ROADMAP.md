@@ -46,6 +46,9 @@ multi-source accessibility-infrastructure product. ✅ done · 🔄 in progress 
 - ✅ Source-disagreement layer: corners where city records, OSM and Project Sidewalk contradict each other (mutual-NN matching, ambiguous corners excluded; Seattle 203/2,311, DC 89/2,368)
 - ✅ X3: estimating undocumented kerbs. A pre-registered rule failed, so no estimates are published.
 - ⏳ X2 follow-up with sidewalk-level features and effort-aware labels
+- ✅ Evidence status per corner (decision table, no invented confidence) and data-age test
+- ✅ Survey planner with held-out evaluation, submodular coverage and random baselines (simulation)
+- ✅ Multi-objective (Pareto) trade-offs in journeys; A*; weak links in the step-free network
 - ⏳ Data freshness indicators (OSM edit dates, imagery dates) in details and coverage
 - ⏳ Web Worker for gazetteer indexing if low-end devices show jank
 

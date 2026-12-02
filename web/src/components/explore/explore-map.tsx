@@ -65,6 +65,7 @@ const INTERACTIVE: Record<string, LayerKey> = {
   "x-places": "places",
   "x-entrances": "entrances",
   "x-evidence": "evidence",
+  "x-weak": "weak",
   "x-ps": "ps",
   "x-ramps": "ramps",
   "x-ps-streets": "psStreets",
@@ -74,6 +75,7 @@ const INTERACTIVE: Record<string, LayerKey> = {
 };
 
 const SOURCE_OF: Record<LayerKey, string> = {
+  weak: "weak_links",
   evidence: "evidence",
   entrances: "osm_points",
   disagree: "disagreements",
@@ -151,6 +153,7 @@ export function layerSpecs(): LayerSpecification[] {
     { id: "x-ps", type: "circle", source: "ps_labels", filter: ["!=", ["get", "validation"], "disputed"], paint: { "circle-radius": zoomScaled([1.44, 3.2, 6.4], PS_SIZE), "circle-color": ["case", ["==", ["get", "validation"], "unvalidated"], C.paper, psColor], "circle-stroke-color": ["case", ["==", ["get", "validation"], "unvalidated"], psColor, C.paper], "circle-stroke-width": 1.4 } },
     { id: "x-survey", type: "circle", source: "survey_targets", paint: { "circle-radius": ["interpolate", ["linear"], ["get", "trips_through"], 1, 6, 20, 11, 80, 18], "circle-color": C.violet, "circle-opacity": 0.85, "circle-stroke-color": C.paper, "circle-stroke-width": 2 } },
     { id: "x-evidence", type: "circle", source: "evidence", paint: { "circle-radius": radius(4.6), "circle-color": ["match", ["get", "status"], "agreeing", EVIDENCE_COLORS.agreeing, "single", EVIDENCE_COLORS.single, "conflicting", EVIDENCE_COLORS.conflicting, "outdated", EVIDENCE_COLORS.outdated, C.paper], "circle-stroke-color": ["match", ["get", "status"], "unknown", EVIDENCE_COLORS.unknown, C.paper], "circle-stroke-width": ["match", ["get", "status"], "unknown", 1.8, 1] } },
+    { id: "x-weak", type: "circle", source: "weak_links", paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 13, ["interpolate", ["linear"], ["get", "metres"], 0, 3, 2000, 7], 17, ["interpolate", ["linear"], ["get", "metres"], 0, 6, 2000, 14]], "circle-color": ["match", ["get", "role"], "fix", C.bad, C.ink], "circle-opacity": 0.9, "circle-stroke-color": C.paper, "circle-stroke-width": 1.5 } },
     { id: "x-disagree", type: "circle", source: "disagreements", paint: { "circle-radius": radius(6), "circle-color": C.paper, "circle-stroke-color": C.ink, "circle-stroke-width": 2.6 } },
     { id: "x-circle-fill", type: "fill", source: "circles", filter: ["!=", ["get", "id"], "live"], paint: { "fill-color": ["match", ["get", "id"], "a", C.brand, C.violet], "fill-opacity": 0.07 } },
     { id: "x-circle-line", type: "line", source: "circles", paint: { "line-color": ["match", ["get", "id"], "a", C.brand, "live", C.ink3, C.violet], "line-width": ["match", ["get", "id"], "live", 1.2, 2], "line-dasharray": [2, 1] } },
@@ -179,12 +182,13 @@ const VISIBILITY: Record<string, LayerKey | "always"> = {
   "x-places": "places",
   "x-entrances": "entrances",
   "x-evidence": "evidence",
+  "x-weak": "weak",
   "x-ps": "ps",
   "x-survey": "survey",
   "x-disagree": "disagree",
 };
 
-const SOURCES = ["regions", "evidence", "disagreements", "survey_targets", "coverage", "ps_streets", "sidewalks", "pmr", "osm_paths", "ramps", "osm_points", "ps_labels", "circles", "selection"];
+const SOURCES = ["regions", "weak_links", "evidence", "disagreements", "survey_targets", "coverage", "ps_streets", "sidewalks", "pmr", "osm_paths", "ramps", "osm_points", "ps_labels", "circles", "selection"];
 
 export function ExploreMap(props: ExploreMapProps) {
   const container = useRef<HTMLDivElement>(null);
@@ -338,7 +342,7 @@ export function ExploreMap(props: ExploreMapProps) {
     if (!ready) return;
     const d = props.data;
     setData("coverage", d.coverage ? toGeoJsonCached(d.coverage) : EMPTY);
-    for (const id of ["osm_paths", "osm_points", "ps_labels", "ps_streets", "ramps", "sidewalks", "survey_targets", "disagreements", "evidence"]) {
+    for (const id of ["osm_paths", "osm_points", "ps_labels", "ps_streets", "ramps", "sidewalks", "survey_targets", "disagreements", "evidence", "weak_links"]) {
       const layer = d[id];
       setData(id, layer ? toGeoJsonCached(layer) : EMPTY);
     }

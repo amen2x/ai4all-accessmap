@@ -6,10 +6,13 @@ import { useEffect, useMemo, useState } from "react";
 import { AppShell } from "@/components/app-shell";
 import { Skeleton } from "@/components/ui";
 import { destinationById } from "@/lib/destinations";
+import { paretoPaths, paretoRoute, type ParetoResult } from "@/lib/pareto";
+import { displayFront } from "@/lib/pareto-display";
 import { loadGraph, PROFILES, routeCoords, routeMetrics, shortestPath, snapAllowed, type Graph, type Profile, type Route, type RouteMetrics } from "@/lib/routing";
 
 import { ElevationProfile } from "./elevation-profile";
 import { GRADE_BINS, JourneyMap, type JourneyRouteLine } from "./journey-map";
+import { describePath, TradeoffsChart } from "./tradeoffs";
 
 interface Preset {
   id: string;
@@ -95,6 +98,8 @@ export function JourneyApp() {
   const [error, setError] = useState<string | null>(null);
   const [clickMode, setClickMode] = useState<"a" | "b" | null>(null);
   const [hover, setHover] = useState<[number, number] | null>(null);
+  /** Selected non-dominated path, tied to the trip it was chosen for. */
+  const [alt, setAlt] = useState<{ key: string; i: number } | null>(null);
 
   // URL state is read on the client only (static page).
   useEffect(() => {
@@ -137,17 +142,35 @@ export function JourneyApp() {
     return out;
   }, [g, s]);
 
+  // Pareto front over all walkable ways (barriers and unknowns are counted, not forbidden).
+  const tripKey = s ? `${s.region}|${s.a.join()}|${s.b.join()}` : "";
+  const front = useMemo<(ParetoResult & { shown: number[] }) | null>(() => {
+    if (!g || !s) return null;
+    const o = snapAllowed(g, s.a[0], s.a[1], "shortest");
+    const t = snapAllowed(g, s.b[0], s.b[1], "shortest");
+    if (o < 0 || t < 0 || o === t) return null;
+    const res = paretoPaths(g, o, t, { maxSettled: 300_000 });
+    return { ...res, shown: displayFront(res.paths) };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- depends on the trip only, not on the selected profile
+  }, [g, tripKey]);
+
   if (!s) return <Skeleton className="h-[calc(100dvh-3.5rem)] rounded-none" />;
 
   const set = (patch: Partial<State>) => setS((x) => (x ? { ...x, ...patch } : x));
   const shortest = results?.find((r) => r.profile === "shortest")?.metrics ?? null;
+  const altIdx = alt && alt.key === tripKey && front && alt.i < front.paths.length ? alt.i : null;
+  const altPath = altIdx !== null ? front!.paths[altIdx] : null;
   const selected = results?.find((r) => r.profile === s.sel);
   const lines: JourneyRouteLine[] =
     g && results
       ? results
           .filter((r) => r.route)
-          .map((r) => ({ id: r.profile, color: PROFILES.find((p) => p.id === r.profile)!.color, offset: OFFSET[r.profile], coords: routeCoords(g, r.route!), selected: r.profile === s.sel }))
+          .map((r) => ({ id: r.profile, color: PROFILES.find((p) => p.id === r.profile)!.color, offset: OFFSET[r.profile], coords: routeCoords(g, r.route!), selected: !altPath && r.profile === s.sel }))
       : [];
+  if (g && altPath) lines.push({ id: "alt", color: "#14201c", offset: 0, coords: routeCoords(g, paretoRoute(altPath)), selected: true });
+  const profileRoute = altPath ? paretoRoute(altPath) : selected?.route;
+  const profileLabel = altPath ? "Chosen trade-off" : PROFILES.find((p) => p.id === s.sel)!.label;
+  const profileColor = altPath ? "#14201c" : PROFILES.find((p) => p.id === s.sel)!.color;
 
   const fitKey = `${s.region}|${s.a.join()}|${s.b.join()}`;
   const stepFree = results?.find((r) => r.profile === "step_free")?.metrics;
@@ -235,14 +258,17 @@ export function JourneyApp() {
                     const p = PROFILES.find((x) => x.id === r.profile)!;
                     const m = r.metrics;
                     const extra = m && shortest ? m.length_m - shortest.length_m : 0;
-                    const on = s.sel === r.profile;
+                    const on = !altPath && s.sel === r.profile;
                     return (
                       <div key={r.profile}>
                         <button
                           type="button"
                           role="radio"
                           aria-checked={on}
-                          onClick={() => set({ sel: r.profile })}
+                          onClick={() => {
+                            set({ sel: r.profile });
+                            setAlt(null);
+                          }}
                           className="w-full rounded-xl border bg-surface p-3 text-left transition-shadow aria-checked:shadow-[0_0_0_2px_var(--color-ink)]"
                           style={{ borderColor: on ? p.color : undefined }}
                         >
@@ -303,12 +329,45 @@ export function JourneyApp() {
               )}
             </section>
   
-            {g && selected?.route && (
+            {front && front.shown.length > 1 && (
+              <section aria-labelledby="trade-h" className="space-y-2">
+                <h2 id="trade-h" className="text-sm font-bold tracking-wide text-ink-3 uppercase">
+                  Every trade-off · {front.shown.length} paths
+                </h2>
+                <p className="text-sm text-ink-2">
+                  Among the paths found, none is matched or beaten by another on all four counts at once: distance, climbing, documented steps or
+                  raised kerbs, and crossings nobody has recorded. Which one is best depends on who is walking. Pick one to see it.
+                </p>
+                <TradeoffsChart paths={front.paths} shown={front.shown} selected={altIdx} onSelect={(i) => setAlt(i === null ? null : { key: tripKey, i })} />
+                {altPath && (
+                  <p className="text-sm text-ink-2" aria-live="polite">
+                    Showing: {describePath(altPath)}.
+                  </p>
+                )}
+                <p className="text-xs text-ink-3">
+                  Approximate: only paths up to 1.5× the shortest are searched and at most 8 options are kept per junction, so some trade-offs are
+                  missed and a path shown here can be beaten by one the search did not keep. Paths within 10 m (or 1%) of distance and 1 m of climb
+                  of a path with no more barriers or unknowns are merged into it.{" "}
+                  <Link href="/methodology#paths" className="underline">
+                    How this is computed
+                  </Link>
+                </p>
+              </section>
+            )}
+
+            {front && front.shown.length === 1 && (
+              <p className="rounded-md bg-sunken p-3 text-sm text-ink-2">
+                <strong>No trade-off on this trip:</strong> among the paths searched, one is at least as good as the others on distance, climbing,
+                documented barriers and unknowns alike.
+              </p>
+            )}
+
+            {g && profileRoute && (
               <section aria-labelledby="elev-h" className="space-y-2">
                 <h2 id="elev-h" className="text-sm font-bold tracking-wide text-ink-3 uppercase">
-                  Elevation · {PROFILES.find((p) => p.id === s.sel)!.label}
+                  Elevation · {profileLabel}
                 </h2>
-                <ElevationProfile g={g} route={selected.route} color={PROFILES.find((p) => p.id === s.sel)!.color} label={PROFILES.find((p) => p.id === s.sel)!.label} onPoint={(pt) => setHover(pt ? [pt.lon, pt.lat] : null)} />
+                <ElevationProfile g={g} route={profileRoute} color={profileColor} label={profileLabel} onPoint={(pt) => setHover(pt ? [pt.lon, pt.lat] : null)} />
               </section>
             )}
   
