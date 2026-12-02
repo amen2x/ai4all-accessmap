@@ -81,7 +81,7 @@ export function DirectionsPanel({
   const result = trip.status === "ready" ? trip.result : null;
   const cands = result?.candidates ?? [];
   const [showAll, setShowAll] = useState(false);
-  const visible = showAll ? cands : cands.slice(0, 3);
+  const visible = showAll || selected >= 3 ? cands : cands.slice(0, 3);
   const pickBtn = (which: "from" | "to") => (
     <button
       type="button"
@@ -212,7 +212,21 @@ export function DirectionsPanel({
                 </span>
               </p>
             )}
-            <div role="radiogroup" aria-label="Paths" className="mt-1">
+            <div
+              role="radiogroup"
+              aria-label="Paths"
+              className="mt-1"
+              onKeyDown={(e) => {
+                // Radio group keyboard model: arrows move the selection, Tab leaves the group.
+                const dir = e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : e.key === "ArrowUp" || e.key === "ArrowLeft" ? -1 : 0;
+                if (!dir) return;
+                e.preventDefault();
+                const group = e.currentTarget;
+                const next = (selected + dir + visible.length) % visible.length;
+                onSelect(next);
+                requestAnimationFrame(() => group.querySelectorAll<HTMLButtonElement>("[role=radio]")[next]?.focus());
+              }}
+            >
               {visible.map((c, i) => (
                 <RouteCard key={c.id} c={c} on={i === selected} onSelect={() => onSelect(i)} mps={PACE_MPS[prefs.pace]} />
               ))}
@@ -251,6 +265,7 @@ function RouteCard({ c, on, onSelect, mps }: { c: Candidate; on: boolean; onSele
       type="button"
       role="radio"
       aria-checked={on}
+      tabIndex={on ? 0 : -1}
       onClick={onSelect}
       className={`relative block w-full border-l-4 px-4 py-3 text-left transition-colors ${on ? "border-meets bg-meets-soft/45" : "border-transparent hover:bg-sunken/60"}`}
     >

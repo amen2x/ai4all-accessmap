@@ -68,6 +68,10 @@ export interface ExploreMapProps {
   /** Right-click, or a long press on touch screens: a point and where on screen it was. */
   onContextMenu?: (lonLat: [number, number], at: { x: number; y: number }) => void;
   onMapReady?: (map: MlMap) => void;
+  /** Pointer over a feature (desktop), with its properties and screen position; null when it leaves. */
+  onFeatureHover?: (h: { layer: LayerKey; props: Record<string, unknown>; x: number; y: number } | null) => void;
+  /** The person started moving the map (drag, pinch, wheel), not a programmatic camera move. */
+  onUserMoveStart?: () => void;
 }
 
 const EMPTY: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
@@ -361,12 +365,27 @@ export function ExploreMap(props: ExploreMapProps) {
       });
       map.on("touchmove", cancelPress);
       map.on("touchend", cancelPress);
-      map.on("movestart", cancelPress);
+      map.on("movestart", (e) => {
+        cancelPress();
+        if ((e as { originalEvent?: Event }).originalEvent) latest.current.onUserMoveStart?.();
+      });
       map.on("moveend", () => {
         const c = map.getCenter();
         latest.current.onMoveEnd([c.lng, c.lat], map.getZoom());
       });
       latest.current.onMapReady?.(map);
+      // Hover labels: one query per animation frame at most.
+      let hoverFrame = 0;
+      map.on("mousemove", (e: MapMouseEvent) => {
+        if (!latest.current.onFeatureHover || hoverFrame) return;
+        hoverFrame = requestAnimationFrame(() => {
+          hoverFrame = 0;
+          const ids = Object.keys(INTERACTIVE).filter((id) => !id.startsWith("x-coverage") && map.getLayer(id) && map.getLayoutProperty(id, "visibility") !== "none");
+          const hit = map.queryRenderedFeatures([[e.point.x - 5, e.point.y - 5], [e.point.x + 5, e.point.y + 5]], { layers: ids })[0];
+          latest.current.onFeatureHover?.(hit ? { layer: INTERACTIVE[hit.layer.id], props: hit.properties ?? {}, x: e.point.x, y: e.point.y } : null);
+        });
+      });
+      map.on("mouseout", () => latest.current.onFeatureHover?.(null));
       for (const id of [...Object.keys(INTERACTIVE), "w-route-alt", "x-issues-cluster", "x-issues-point"]) {
         map.on("mouseenter", id, () => (map.getCanvas().style.cursor = "pointer"));
         map.on("mouseleave", id, () => (map.getCanvas().style.cursor = ""));

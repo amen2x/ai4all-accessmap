@@ -4,6 +4,15 @@ All notable changes to AccessMap. Dates are 2026.
 
 ## [2.1.0-dev] — unreleased (branch `feature/accessmap-v2`) — map-first, multi-source product
 
+### Refinement milestone 3 (2026-12-02): interaction polish
+- Back and Forward step through panels (place, directions, feature, nearby list); camera
+  moves never create history entries.
+- On phones, dragging the map shrinks the sheet to its lowest height.
+- Path cards follow the radio-group keyboard model (arrow keys move the selection; only the
+  chosen card is in the tab order).
+- Hover labels on desktop say what a feature is in plain words ("Raised curb documented"),
+  rendered by an isolated component so hovering never re-renders the workspace.
+
 ### Refinement milestone 2 (2026-12-02): coverage
 - Sixth detailed area: Columbus, Downtown & Scioto Mile, cross-checked against Project
   Sidewalk and the City of Columbus sidewalk inventory (CC0; new adapter, tests, report in

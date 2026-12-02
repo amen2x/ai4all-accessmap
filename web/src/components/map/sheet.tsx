@@ -23,12 +23,33 @@ const frac = (s: Snap, vh: number) => (s === "peek" ? 0.26 * vh : s === "half" ?
  * Phone bottom sheet with three heights. Drag the handle, tap it, or use the arrow keys on it.
  * Reports how much of the map it covers (`onInset`) so the camera and controls stay visible.
  */
-export function BottomSheet({ label, children, onInset, resetKey, initialSnap = "half" }: { label: string; children: ReactNode; onInset: (px: number) => void; resetKey: string; initialSnap?: Snap }) {
+export function BottomSheet({
+  label,
+  children,
+  onInset,
+  resetKey,
+  initialSnap = "half",
+  collapseSignal = 0,
+}: {
+  label: string;
+  children: ReactNode;
+  onInset: (px: number) => void;
+  resetKey: string;
+  initialSnap?: Snap;
+  /** Increment to shrink the sheet to its lowest height (e.g. when the person drags the map). */
+  collapseSignal?: number;
+}) {
   const [snap, setSnap] = useState<Snap>(initialSnap);
   const [drag, setDrag] = useState<number | null>(null);
   const [vh, setVh] = useState(800);
   const start = useRef<{ y: number; h: number } | null>(null);
   const el = useRef<HTMLElement>(null);
+
+  const [seenCollapse, setSeenCollapse] = useState(collapseSignal);
+  if (seenCollapse !== collapseSignal) {
+    setSeenCollapse(collapseSignal);
+    setSnap("peek");
+  }
 
   // New content (a place, directions) opens at its natural height again.
   const [seenKey, setSeenKey] = useState(resetKey);

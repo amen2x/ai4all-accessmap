@@ -92,6 +92,21 @@ test("nearby search lists places with their mapped access and opens one", async 
   expect(errors).toEqual([]);
 });
 
+test("the Back button closes panels one at a time", async ({ page }) => {
+  await page.goto("/?c=-122.32050,47.61550,15.50");
+  await page.getByRole("group", { name: "Find nearby" }).getByRole("button", { name: "Food & coffee" }).click();
+  await expect(page.getByRole("heading", { name: "Food & coffee nearby" })).toBeVisible({ timeout: 30_000 });
+  const first = page.getByRole("listitem").getByRole("button").first();
+  await expect(first).toBeVisible({ timeout: 30_000 });
+  await first.click();
+  await expect(page).toHaveURL(/[?&]p=/);
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Food & coffee nearby" })).toBeVisible();
+  await expect(page).not.toHaveURL(/[?&]p=/);
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Find your way around, step by step" })).toBeVisible();
+});
+
 test("old journey links open directions", async ({ page }) => {
   await page.goto("/journey?preset=dc-metro-convention");
   await expect(page).toHaveURL(/dir=1.*from=-77\.02862/, { timeout: 30_000 });

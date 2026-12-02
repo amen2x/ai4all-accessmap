@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 
 import { SheetInsetProvider } from "@/components/app-shell";
 import { ExploreMap } from "@/components/explore/explore-map";
-import { FeatureDetail } from "@/components/explore/feature-detail";
+import { FeatureDetail, verdict } from "@/components/explore/feature-detail";
 import { LogoMark } from "@/components/logo";
 import { analyzeArea, distanceM, type NearbyItem, type RegionLayers } from "@/lib/analysis";
 import { TRIP_PRESETS } from "@/lib/destinations";
@@ -42,6 +42,9 @@ const AUTO_LIVE_KEY = "accessmap:autolive:v1";
 const PANEL_W = 408;
 
 type Fly = { center: [number, number]; zoom?: number; bounds?: [[number, number], [number, number]]; key: number };
+
+/** What the panel shows; changes to it create history entries. */
+const panelKey = (x: WorkspaceState) => JSON.stringify([x.place ? [x.place.lon, x.place.lat] : null, x.dir, x.sel, x.cat]);
 
 function lastCamera(): { center: [number, number]; zoom: number } | null {
   try {
@@ -125,6 +128,8 @@ function WorkspaceReady({ index }: { index: RegionsIndex }) {
   const [catCenter, setCatCenter] = useState<[number, number] | null>(null);
   const [ctxMenu, setCtxMenu] = useState<{ p: [number, number]; at: { x: number; y: number } } | null>(null);
   const [sheetInset, setSheetInset] = useState(0);
+  const [mapDragged, setMapDragged] = useState(0);
+  const showTip = useRef<((t: Tip | null) => void) | null>(null);
   const [bounds, setBounds] = useState<[number, number, number, number] | null>(null);
   const [autoLive, setAutoLiveState] = useState(true);
   useEffect(() => {
@@ -159,10 +164,28 @@ function WorkspaceReady({ index }: { index: RegionsIndex }) {
     if (r) queueMicrotask(() => setFlyTo({ center: r.center, bounds: bboxBounds(r.bbox), key: Date.now() }));
   }, [s.cam, s.place, s.dir, s.region, index]);
 
+  // History: opening or closing a panel (place, directions, feature, nearby list) is a new
+  // history entry, so the Back button closes it as people expect; camera moves only replace.
+  const lastPanel = useRef(panelKey(s));
+  const popping = useRef(false);
   useEffect(() => {
     const qs = serializeWorkspace(s);
-    if (qs !== window.location.search) window.history.replaceState(null, "", `${window.location.pathname}${qs}`);
+    const url = `${window.location.pathname}${qs}`;
+    const k = panelKey(s);
+    if (k !== lastPanel.current && !popping.current) window.history.pushState(window.history.state, "", url);
+    else if (qs !== window.location.search) window.history.replaceState(window.history.state, "", url);
+    lastPanel.current = k;
+    popping.current = false;
   }, [s]);
+  useEffect(() => {
+    const onPop = () => {
+      popping.current = true;
+      const next = parseWorkspace(window.location.search);
+      setS((x) => ({ ...next, cam: x.cam }));
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
 
   // Which area's data to show: where the camera is, else what the panel is about.
   const viewC = cam?.center ?? initial.center;
@@ -575,6 +598,12 @@ function WorkspaceReady({ index }: { index: RegionsIndex }) {
             padding={mapPadding}
             onRouteClick={(id) => setRouteSel(Number(id))}
             onContextMenu={(p, at) => setCtxMenu({ p, at })}
+            onUserMoveStart={() => !desktop && setMapDragged((n) => n + 1)}
+            onFeatureHover={(h) => {
+              if (!desktop) return;
+              const v = h ? verdict(h.layer, h.props as never) : null;
+              showTip.current?.(h && v ? { text: v.text, tone: v.tone, x: h.x, y: h.y } : null);
+            }}
             onMapReady={(m) => (mapRef.current = m)}
           />
         </div>
@@ -582,6 +611,8 @@ function WorkspaceReady({ index }: { index: RegionsIndex }) {
 
       {/* Coverage chip: says what kind of data the map is showing here. */}
       <CoverageChip region={camRegion} zoom={viewZ} loading={status === "loading"} live={hasLive || live.status === "loading"} liveReady={live.canLoad && autoLive} autoLive={autoLive} progress={live.progress} className={desktop ? "top-3 left-1/2 -translate-x-1/2" : "top-[6.9rem] left-1/2 -translate-x-1/2"} desktopOffset={desktop && (!!body || s.dir) ? PANEL_W / 2 : 0} />
+
+      {!ctxMenu && <HoverTip register={(fn) => (showTip.current = fn)} />}
 
       {pickMode && (
         <p role="status" className="absolute top-3 left-1/2 z-30 -translate-x-1/2 rounded-full bg-ink px-4 py-2 text-sm font-bold text-white shadow-lg" style={desktop ? { marginLeft: PANEL_W / 2 } : { top: "6.9rem" }}>
@@ -606,7 +637,7 @@ function WorkspaceReady({ index }: { index: RegionsIndex }) {
             </div>
           )}
           {body && (
-            <BottomSheet label={s.dir ? "Directions" : s.place ? "Place" : s.sel ? "Map feature" : "Explore"} onInset={setSheetInset} resetKey={`${s.dir}-${!!s.place}-${!!s.sel}`} initialSnap="half">
+            <BottomSheet label={s.dir ? "Directions" : s.place ? "Place" : s.sel ? "Map feature" : "Explore"} onInset={setSheetInset} resetKey={`${s.dir}-${!!s.place}-${!!s.sel}`} initialSnap="half" collapseSignal={mapDragged}>
               {body}
             </BottomSheet>
           )}
@@ -693,6 +724,21 @@ function usePointLabel(index: RegionsIndex, p: Place | null): string | null {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by the point's position
   }, [key, index]);
   return key && state?.key === key ? state.label : null;
+}
+
+type Tip = { text: string; tone: string; x: number; y: number };
+
+/** Hover label for map features (desktop). Owns its state so hovering never re-renders the workspace. */
+function HoverTip({ register }: { register: (fn: (t: Tip | null) => void) => void }) {
+  const [tip, setTip] = useState<Tip | null>(null);
+  useEffect(() => register(setTip), [register]);
+  if (!tip) return null;
+  return (
+    <div aria-hidden="true" className="pointer-events-none absolute z-30 max-w-[16rem] rounded-lg bg-ink/90 px-2.5 py-1.5 text-xs font-bold text-white shadow" style={{ left: tip.x + 14, top: tip.y + 14 }}>
+      <span className={`mr-1.5 inline-block h-2 w-2 rounded-full align-middle ${tip.tone === "good" ? "bg-[#7fb0ea]" : tip.tone === "bad" ? "bg-[#f08a5d]" : "bg-white/60"}`} />
+      {tip.text}
+    </div>
+  );
 }
 
 function MapButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
