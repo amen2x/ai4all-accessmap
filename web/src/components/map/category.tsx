@@ -12,7 +12,7 @@ const fmtM = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math
 /** A row of everyday destinations; choosing one lists the nearest of that kind on the map. */
 export function CategoryChips({ active, onPick, className = "" }: { active: string | null; onPick: (id: string | null) => void; className?: string }) {
   return (
-    <div role="group" aria-label="Find nearby" className={`flex gap-2 overflow-x-auto [scrollbar-width:none] ${className}`}>
+    <div role="group" aria-label="Find nearby" className={`-my-1 flex gap-2 overflow-x-auto py-1 [scrollbar-width:none] ${className}`}>
       {CATEGORIES.map((c) => (
         <button
           key={c.id}

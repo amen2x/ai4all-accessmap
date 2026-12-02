@@ -8,6 +8,14 @@ multi-source accessibility-infrastructure product**, not a presentation of the o
 research (see CLAUDE.md, "Product direction"). The v1 research and the v2.0 re-evaluation
 remain available as a research archive.
 
+## Refinement milestones 2–5 (2026-12-02)
+Columbus (sixth area), automatic OpenStreetMap tiles outside the areas (rate-limited,
+cached on the device), Back-button history, phone sheet behaviour, keyboard path choice,
+hover labels, route overview, steepness layer, draggable trip pins, step-free entrances as
+destinations, new README screenshots. Performance: TBT 107–207 ms desktop, 3.0–4.9 s with a
+4x CPU slowdown, dominated by the map library and framework start-up (profiled). Next: look at
+deferring the basemap's label layers on slow devices; reorganise "How it works".
+
 ## Refinement milestone 1 (2026-12-02)
 The owner approved the map-first direction and asked for refinement and deeper technology.
 Done: clustered problems and a crossing hierarchy (less clutter), plain-language feature

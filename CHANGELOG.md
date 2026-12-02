@@ -4,6 +4,20 @@ All notable changes to AccessMap. Dates are 2026.
 
 ## [2.1.0-dev] — unreleased (branch `feature/accessmap-v2`) — map-first, multi-source product
 
+### Refinement milestone 5 (2026-12-02): entrances, draggable trips, measurements
+- Directions go to a mapped step-free entrance when one is within 80 m of the destination
+  (`chooseArrival` in `lib/trip.ts`; entrances decoded in the planning worker), and say so;
+  when only entrances with steps are mapped, the panel warns instead. Example: Swedish First
+  Hill's mapped step-free main entrance is 77 m from the hospital's point.
+- Start and destination pins can be dragged; the trip replans and the camera stays put.
+- Phones: the camera keeps the map buttons above the sheet clear of the route.
+- README screenshots replaced with the current interface.
+- Measured (production build, headless Chromium, software WebGL): total blocking time on
+  the map's first 12 s is 107–207 ms on a desktop CPU; with a 4x slower CPU (phone-like) it
+  is 3.0–4.9 s. A CPU profile attributes it to the map library (module start-up, style
+  parsing, label placement, rendering) and framework start-up, not to AccessMap's data code,
+  so no data-decoding worker was added.
+
 ### Refinement milestone 4 (2026-12-02): route overview and steepness
 - Route overview for the chosen path (`routeSteps` in `lib/trip.ts`): stretches grouped by
   the street followed (derived street names), turns from the bearing change 15 m either side

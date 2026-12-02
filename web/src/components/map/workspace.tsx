@@ -316,9 +316,15 @@ function WorkspaceReady({ index }: { index: RegionsIndex }) {
 
   // Frame each new set of paths once.
   const framed = useRef<string | null>(null);
+  /** a pin was just dragged: the person is looking where they want, so do not move the camera */
+  const pinDragged = useRef(false);
   useEffect(() => {
     if (trip.status !== "ready" || framed.current === trip.key || !trip.result.candidates.length) return;
     framed.current = trip.key;
+    if (pinDragged.current) {
+      pinDragged.current = false;
+      return;
+    }
     const pts = trip.result.candidates.flatMap((c) => c.coords);
     const lons = pts.map((p) => p[0]);
     const lats = pts.map((p) => p[1]);
@@ -559,7 +565,7 @@ function WorkspaceReady({ index }: { index: RegionsIndex }) {
   );
 
   const keyLayers = s.layers.filter((k) => available(k));
-  const mapPadding = desktop ? { top: 40, left: body || s.dir ? PANEL_W + 12 : 0, right: 56, bottom: 64 } : { top: 116, left: 0, right: 0, bottom: 0 };
+  const mapPadding = desktop ? { top: 40, left: body || s.dir ? PANEL_W + 12 : 0, right: 56, bottom: 64 } : { top: 116, left: 0, right: 0, bottom: sheetInset + 72 }; // phones: keep the map buttons above the sheet clear too
 
   return (
     <div className="relative h-dvh w-full overflow-hidden bg-sunken">
@@ -615,6 +621,10 @@ function WorkspaceReady({ index }: { index: RegionsIndex }) {
             padding={mapPadding}
             onRouteClick={(id) => setRouteSel(Number(id))}
             onContextMenu={(p, at) => setCtxMenu({ p, at })}
+            onPinDrag={(id, p) => {
+              pinDragged.current = true;
+              update(id === "from" ? { from: { lon: p[0], lat: p[1], name: null } } : { to: { lon: p[0], lat: p[1], name: null } });
+            }}
             onUserMoveStart={() => !desktop && setMapDragged((n) => n + 1)}
             onFeatureHover={(h) => {
               if (!desktop) return;

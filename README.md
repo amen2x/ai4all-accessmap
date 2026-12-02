@@ -13,16 +13,16 @@ source has recorded anything, AccessMap says "unknown" instead of guessing.
 > product. The original README, notebooks, reports, poster and Streamlit app are preserved:
 > see [`docs/v1-README.md`](docs/v1-README.md) and the [original live app](https://accessmap-13a.streamlit.app).
 
-![AccessMap home page: "A map shows you the street. It doesn't show you the step." next to a draggable comparison of a typical map and what is documented about each crossing in Seattle's Capitol Hill](docs/images/v2-home.webp)
+![AccessMap directions in Seattle: three paths from Capitol Hill Branch Library to Swedish First Hill, each with time, distance, climbing and how it goes against the person's settings; the destination is moved to the hospital's mapped step-free main entrance](docs/images/v3-directions.webp)
 
 <table>
 <tr>
-<td width="50%"><img src="docs/images/v2-journey.webp" alt="Journey comparison in Seattle: the shortest walk uses a stair segment and climbs 29 m; the gentle-slopes and step-free journeys go around, about 145 m longer with half the climbing. Sidewalks are coloured by estimated slope."><br><sub>Same destination, different journey</sub></td>
-<td width="50%"><img src="docs/images/v2-hills3d.webp" alt="3D terrain view of Capitol Hill with sidewalks coloured by slope and the step-free journey draped over the hill"><br><sub>See the hills: slope-coloured sidewalks on 3D terrain</sub></td>
+<td width="50%"><img src="docs/images/v3-place.webp" alt="Place card for Capitol Hill Branch Library: 162 crossings within 300 m (108 step-free, 16 raised, 38 nobody has recorded), 5 stairways without a documented ramp, and the nearest documented problems"><br><sub>A place: what is documented around it</sub></td>
+<td width="50%"><img src="docs/images/v3-nearby.webp" alt="Food and coffee near Broadway in Seattle, each with its mapped wheelchair access, pinned on the map"><br><sub>Nearby places with their mapped wheelchair access</sub></td>
 </tr>
 <tr>
-<td><img src="docs/images/v2-explore-tour.webp" alt="Guided tour step: within 300 m of Seattle Central College, 154 crossings, of which 110 are documented step-free, 10 have a raised kerb and 34 are unknown"><br><sub>Guided tour: the last 300 metres to a college</sub></td>
-<td><img src="docs/images/v2-divide.webp" alt="Seattle's 13 neighbourhood districts compared on poor-condition sidewalk, with a district map and ranked 95% intervals against the citywide rate"><br><sub>The accessibility divide, with honest error bars</sub></td>
+<td><img src="docs/images/v3-city.webp" alt="City-zoom view of Capitol Hill: documented problems clustered into numbered circles over a faded pedestrian network"><br><sub>City zoom: where documented problems concentrate</sub></td>
+<td><img src="docs/images/v3-mobile.webp" alt="Phone layout: directions in Washington, DC with the route on the map above a bottom sheet of path cards"><br><sub>On a phone</sub></td>
 </tr>
 </table>
 

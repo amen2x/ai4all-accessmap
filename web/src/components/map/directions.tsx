@@ -204,6 +204,20 @@ export function DirectionsPanel({
                 <span>No mapped path keeps all of your settings. The paths below are the ones that break them least. Each card says how.</span>
               </p>
             )}
+            {result.arrival?.kind === "step_free_entrance" && (
+              <p className="mx-3 mt-3 flex gap-2 rounded-xl bg-meets-soft p-3 text-sm text-ink">
+                <IInfo className="mt-0.5 h-[18px] w-[18px] shrink-0 text-meets" />
+                <span>
+                  Going to the step-free entrance{result.arrival.name ? ` (${result.arrival.name})` : ""}, mapped {fmtM(result.arrival.distanceM)} from the destination point.
+                </span>
+              </p>
+            )}
+            {result.arrival?.kind === "entrances_have_steps" && (
+              <p className="mx-3 mt-3 flex gap-2 rounded-xl bg-fails-soft p-3 text-sm text-ink">
+                <IWarning className="mt-0.5 h-[18px] w-[18px] shrink-0 text-fails" />
+                <span>The entrance mapped here has steps, and no step-free entrance is mapped. There may be one that nobody has recorded.</span>
+              </p>
+            )}
             {Math.max(...result.snapM) > 120 && (
               <p className="mx-3 mt-3 flex gap-2 rounded-xl bg-sunken p-3 text-sm text-ink-2">
                 <IInfo className="mt-0.5 h-[18px] w-[18px] shrink-0" />

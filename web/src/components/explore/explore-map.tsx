@@ -70,6 +70,8 @@ export interface ExploreMapProps {
   /** Space covered by floating panels (px), so the camera centres on the visible map. */
   padding?: { top: number; right: number; bottom: number; left: number };
   onRouteClick?: (id: string) => void;
+  /** Start and destination pins can be dragged; called with the new position when dropped. */
+  onPinDrag?: (id: "from" | "to", lonLat: [number, number]) => void;
   /** Right-click, or a long press on touch screens: a point and where on screen it was. */
   onContextMenu?: (lonLat: [number, number], at: { x: number; y: number }) => void;
   onMapReady?: (map: MlMap) => void;
@@ -564,8 +566,19 @@ export function ExploreMap(props: ExploreMapProps) {
         el.setAttribute("role", "img");
         el.setAttribute("aria-label", p.label);
         el.innerHTML = p.id === "from" ? PIN_FROM : p.id === "me" ? PIN_ME : PIN_PLACE;
-        el.style.pointerEvents = "none";
-        markers.push(new ml.Marker({ element: el, anchor: p.id === "from" || p.id === "me" ? "center" : "bottom" }).setLngLat([p.lon, p.lat]).addTo(map));
+        const draggable = (p.id === "from" || p.id === "to") && !!latest.current.onPinDrag;
+        el.style.pointerEvents = draggable ? "auto" : "none";
+        if (draggable) {
+          el.style.cursor = "grab";
+          el.title = "Drag to move";
+        }
+        const marker = new ml.Marker({ element: el, anchor: p.id === "from" || p.id === "me" ? "center" : "bottom", draggable }).setLngLat([p.lon, p.lat]).addTo(map);
+        if (draggable)
+          marker.on("dragend", () => {
+            const ll = marker.getLngLat();
+            latest.current.onPinDrag?.(p.id as "from" | "to", [ll.lng, ll.lat]);
+          });
+        markers.push(marker);
       }
     });
     return () => {

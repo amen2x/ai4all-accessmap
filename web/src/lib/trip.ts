@@ -60,6 +60,43 @@ export interface TripResult {
   snapM: [number, number];
   front: { found: number; shown: number; complete: boolean };
   ms: { prefs: number; profiles: number; front: number; total: number };
+  /** how the destination was reached: a mapped step-free entrance, or a warning that the mapped entrances have steps */
+  arrival?: Arrival | null;
+}
+
+export interface Entrance {
+  lon: number;
+  lat: number;
+  stepFree: boolean | null;
+  name: string | null;
+}
+
+export interface Arrival {
+  kind: "step_free_entrance" | "entrances_have_steps";
+  lon: number;
+  lat: number;
+  name: string | null;
+  distanceM: number;
+}
+
+/** Entrances this close to the chosen destination are taken to belong to it (large buildings such as hospitals put entrances 70-80 m from their centre point). */
+export const ENTRANCE_RADIUS_M = 80;
+
+/**
+ * Where to go for a destination: if a step-free entrance is mapped within ENTRANCE_RADIUS_M,
+ * go there (the destination point is often a building's centre); if only entrances with steps
+ * are mapped, keep the point but report it. Entrances without step information change nothing.
+ */
+export function chooseArrival(b: [number, number], entrances: Entrance[]): { target: [number, number]; arrival: Arrival | null } {
+  const near = entrances
+    .map((e) => ({ e, d: distanceM(b[0], b[1], e.lon, e.lat) }))
+    .filter((x) => x.d <= ENTRANCE_RADIUS_M)
+    .sort((x, y) => x.d - y.d);
+  const sf = near.find((x) => x.e.stepFree === true);
+  if (sf) return { target: [sf.e.lon, sf.e.lat], arrival: { kind: "step_free_entrance", lon: sf.e.lon, lat: sf.e.lat, name: sf.e.name, distanceM: sf.d } };
+  const steps = near.find((x) => x.e.stepFree === false);
+  if (steps) return { target: b, arrival: { kind: "entrances_have_steps", lon: steps.e.lon, lat: steps.e.lat, name: steps.e.name, distanceM: steps.d } };
+  return { target: b, arrival: null };
 }
 
 const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
@@ -186,7 +223,14 @@ function issuesFor(m: Candidate["metrics"], p: MobilityPrefs): string[] {
   return out;
 }
 
-export function planTrip(g: Graph, a: [number, number], b: [number, number], prefs: MobilityPrefs, opts: { maxSettled?: number; maxCandidates?: number; front?: boolean } = {}): TripResult {
+type PlanOpts = { maxSettled?: number; maxCandidates?: number; front?: boolean; entrances?: Entrance[] };
+
+export function planTrip(g: Graph, a: [number, number], b0: [number, number], prefs: MobilityPrefs, opts: PlanOpts = {}): TripResult {
+  const { target, arrival } = chooseArrival(b0, opts.entrances ?? []);
+  return { ...planCore(g, a, target, prefs, opts), arrival };
+}
+
+function planCore(g: Graph, a: [number, number], b: [number, number], prefs: MobilityPrefs, opts: PlanOpts): TripResult {
   const t0 = now();
   const o = snapPrefs(g, a[0], a[1], prefs);
   const t = snapPrefs(g, b[0], b[1], prefs);

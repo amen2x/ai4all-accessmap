@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { DEFAULT_PREFS, describePrefs, parsePrefs, prefEdgeCost, prefPath, prefRouteCost, presetOf, PRESETS, snapPrefs, type MobilityPrefs } from "./preferences";
 import { buildGraph, routeMetrics, shortestPath, snapAllowed, type Graph, type GraphFile } from "./routing";
-import { ALT, bearing, overlap, penaltyAlternatives, planTrip, routeNotes, stepText, turnOf } from "./trip";
+import { ALT, bearing, chooseArrival, ENTRANCE_RADIUS_M, overlap, penaltyAlternatives, planTrip, routeNotes, stepText, turnOf } from "./trip";
 
 const g: Graph = buildGraph(JSON.parse(readFileSync(path.join(process.cwd(), "public", "data", "regions", "seattle-capitol-hill", "graph.json"), "utf-8")) as GraphFile);
 
@@ -191,5 +191,33 @@ describe("route overview", () => {
     expect(stepText({ ...base, name: "East Pine Street", kind: "crossing", turn: "straight" })).toBe("Cross East Pine Street");
     expect(stepText({ ...base, name: null, kind: "stairs", turn: "right" })).toBe("Take the stairs");
     expect(stepText({ ...base, name: "Broadway", kind: "walk", turn: "straight" })).toBe("Continue on Broadway");
+  });
+});
+
+describe("arrival at an entrance", () => {
+  const b: [number, number] = [-122.32, 47.615];
+  const east = (m: number) => b[0] + m / (111_320 * Math.cos((b[1] * Math.PI) / 180));
+  it("goes to the nearest mapped step-free entrance within the radius", () => {
+    const r = chooseArrival(b, [
+      { lon: east(10), lat: b[1], stepFree: false, name: "Main" },
+      { lon: east(40), lat: b[1], stepFree: true, name: "Side" },
+      { lon: east(30), lat: b[1], stepFree: null, name: null },
+    ]);
+    expect(r.arrival?.kind).toBe("step_free_entrance");
+    expect(r.arrival?.name).toBe("Side");
+    expect(r.target[0]).toBeCloseTo(east(40), 9);
+  });
+  it("warns when only entrances with steps are mapped, and keeps the destination", () => {
+    const r = chooseArrival(b, [{ lon: east(15), lat: b[1], stepFree: false, name: null }]);
+    expect(r.arrival?.kind).toBe("entrances_have_steps");
+    expect(r.target).toEqual(b);
+  });
+  it("ignores entrances further away or without step information", () => {
+    expect(chooseArrival(b, [{ lon: east(ENTRANCE_RADIUS_M + 5), lat: b[1], stepFree: true, name: null }]).arrival).toBeNull();
+    expect(chooseArrival(b, [{ lon: east(5), lat: b[1], stepFree: null, name: null }]).arrival).toBeNull();
+  });
+  it("planTrip reports the arrival and routes to the entrance", () => {
+    const res = planTrip(g, A, B, WALK, { entrances: [{ lon: B[0] + 0.0003, lat: B[1], stepFree: true, name: "Test" }] });
+    expect(res.arrival?.kind).toBe("step_free_entrance");
   });
 });
