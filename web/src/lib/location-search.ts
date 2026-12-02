@@ -195,6 +195,16 @@ function classify(qn: string, qNums: string[], dn: string, kind: GazKind, sim: n
   return sim >= 0.6 ? "strong" : "partial";
 }
 
+/**
+ * Addresses are stored street-first ("Broadway 1513", as in the Netherlands). In the US the
+ * house number comes first: "1513 Broadway". Display-only; search accepts either order.
+ */
+export function formatAddress(name: string, country: string | null | undefined): string {
+  if (country !== "US") return name;
+  const m = /^(.*\D)\s+(\d+[A-Za-z]?(?:[-/]\d+[A-Za-z]?)?)$/.exec(name.trim());
+  return m ? `${m[2]} ${m[1]}` : name;
+}
+
 export const KIND_LABEL: Record<GazKind, string> = {
   place: "Neighbourhood",
   street: "Street",

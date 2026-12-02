@@ -48,11 +48,29 @@ export function ElevationProfile({
 }
 
 /** The chart itself, from precomputed points (e.g. a trip planned in a worker). */
-export function ElevationChart({ points: pts, color, label, onPoint, height = 160 }: { points: ProfilePoint[]; color: string; label: string; onPoint?: (p: ProfilePoint | null) => void; height?: number }) {
+export function ElevationChart({
+  points: pts,
+  color,
+  label,
+  onPoint,
+  height = 160,
+  width = 560,
+  markers = [],
+}: {
+  points: ProfilePoint[];
+  color: string;
+  label: string;
+  onPoint?: (p: ProfilePoint | null) => void;
+  height?: number;
+  /** Drawing width; match the space it is shown in so text stays legible. */
+  width?: number;
+  /** Things along the route (distance from start), drawn as dots under the profile. */
+  markers?: Array<{ d: number; color: string; ring?: boolean }>;
+}) {
   const [active, setActive] = useState<number | null>(null);
   const descId = useId();
   if (pts.length < 2) return <p className="text-sm text-ink-3">No elevation data for this route.</p>;
-  const W = 560;
+  const W = width;
   const H = height;
   const pad = { l: 40, r: 10, t: 12, b: 24 };
   const maxD = pts[pts.length - 1].d || 1;
@@ -143,6 +161,9 @@ export function ElevationChart({ points: pts, color, label, onPoint, height = 16
             <circle cx={x(a.d)} cy={y(a.z)} r={4.5} fill="#fff" stroke="#14201c" strokeWidth={2} />
           </g>
         )}
+        {markers.map((mk, i) => (
+          <circle key={i} cx={x(Math.min(maxD, Math.max(0, mk.d)))} cy={H - pad.b + 1} r={3.4} fill={mk.ring ? "#ffffff" : mk.color} stroke={mk.ring ? "#14201c" : "#ffffff"} strokeWidth={1.4} />
+        ))}
         <text x={pad.l} y={H - 6} className="fill-ink-3 text-[10px]">
           start
         </text>
@@ -157,10 +178,9 @@ export function ElevationChart({ points: pts, color, label, onPoint, height = 16
           </span>
         ) : (
           <span>
-            From {start.toFixed(0)} m to {end.toFixed(0)} m above sea level. Hover, touch or use the arrow keys to follow the route.
+            {start.toFixed(0)} m to {end.toFixed(0)} m above sea level · colour shows estimated slope
           </span>
         )}
-        <span>Line colour = estimated slope (same scale as the map).</span>
       </figcaption>
     </figure>
   );

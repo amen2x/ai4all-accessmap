@@ -16,7 +16,11 @@ import { bboxBounds, loadRegionsIndex, regionContaining, type RegionMeta, type R
 import { planTripAsync, warmTrips } from "@/lib/trip-client";
 import { DEFAULT_LAYERS, parseWorkspace, serializeWorkspace, type Place, type WorkspaceState } from "@/lib/workspace-state";
 
+import { CATEGORIES, describePoint, loadPlaceIndex, mappedAccess, nearbyCategory } from "@/lib/place-index";
+
 import { AppMenu } from "./app-menu";
+import { CategoryChips, CategoryResults, type CategoryHit } from "./category";
+import { MapContextMenu } from "./context-menu";
 import { DirectionsPanel, type TripState } from "./directions";
 import { IChevronRight, IDirections, ILocate, IMenu, IMinus, IPlus, IWheel } from "./icons";
 import { LayersMenu, MapKey } from "./layers-menu";
@@ -116,6 +120,9 @@ function WorkspaceReady({ index }: { index: RegionsIndex }) {
   const [shared, setShared] = useState(false);
   const [me, setMe] = useState<[number, number] | null>(null);
   const [homeOpen, setHomeOpen] = useState(true);
+  const [catResults, setCatResults] = useState<{ key: string; hits: CategoryHit[] } | null>(null);
+  const [catCenter, setCatCenter] = useState<[number, number] | null>(null);
+  const [ctxMenu, setCtxMenu] = useState<{ p: [number, number]; at: { x: number; y: number } } | null>(null);
   const [sheetInset, setSheetInset] = useState(0);
   const mapRef = useRef<MlMap | null>(null);
 
@@ -158,13 +165,26 @@ function WorkspaceReady({ index }: { index: RegionsIndex }) {
   }, [s.layers, s.place, s.sel]);
   // Paths first: decoding map data competes with the worker's reply for the main thread, so new
   // map data waits while a trip is being planned (measured: ~1-2 s sooner on a fresh load).
-  const tripKey = s.dir && s.from && s.to ? JSON.stringify([s.from.lon, s.from.lat, s.to.lon, s.to.lat, prefs]) : null;
+  // Pace only changes time estimates, so it is not part of what makes a new plan.
+  const tripKey = s.dir && s.from && s.to ? JSON.stringify([s.from.lon, s.from.lat, s.to.lon, s.to.lat, { ...prefs, pace: null }]) : null;
   const planning = !!tripKey && (trip.status === "idle" || trip.status === "loading" || (trip.status === "ready" && trip.key !== tripKey));
   const regionData = useRegionData(region, wanted, enabled.has("pmr"), planning);
   const liveCenter = !region ? s.live : null;
   const live = useLiveData(liveCenter);
   const layers = region ? regionData.layers : live.layers;
   const status = region ? regionData.status : live.status;
+
+  // A link that selects a feature (and carries no camera) opens zoomed to that feature.
+  const flewToSel = useRef(false);
+  const [linkHadCamera] = useState(() => !!s.cam);
+  useEffect(() => {
+    if (flewToSel.current || !s.sel || linkHadCamera || status !== "ready") return;
+    const file = LAYERS.find((l) => l.key === s.sel!.layer)?.file;
+    const c = file ? layers[file]?.coords[s.sel.index] : undefined;
+    if (!c) return;
+    flewToSel.current = true;
+    queueMicrotask(() => setFlyTo({ center: [c[0], c[1]], zoom: 18, key: Date.now() }));
+  }, [s.sel, linkHadCamera, status, layers]);
 
   const placeRegion = s.place ? regionContaining(index, s.place.lon, s.place.lat) : null;
   const placeInLive = !!(s.place && liveCenter && distanceM(liveCenter[0], liveCenter[1], s.place.lon, s.place.lat) <= LIVE_RADIUS_M);
@@ -200,6 +220,37 @@ function WorkspaceReady({ index }: { index: RegionsIndex }) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the key captures from, to and prefs
   }, [tripKey, index]);
+
+  // Unnamed points (dropped pins, points chosen on the map) are named from the nearest address.
+  const pinName = usePointLabel(index, s.place);
+  const fromLabel = usePointLabel(index, s.dir ? s.from : null);
+  const toLabel = usePointLabel(index, s.dir ? s.to : null);
+
+  // Nearby category search around where the person is looking when they ask.
+  const catRegion = s.cat ? (regionContaining(index, (catCenter ?? viewC)[0], (catCenter ?? viewC)[1]) ?? region) : null;
+  const catKey = s.cat && catRegion ? `${s.cat}|${catRegion.id}|${(catCenter ?? viewC).join()}` : null;
+  useEffect(() => {
+    if (!catKey || !catRegion || !s.cat) return;
+    const cat = CATEGORIES.find((c) => c.id === s.cat);
+    if (!cat) return;
+    let cancelled = false;
+    const [lon, lat] = catCenter ?? viewC;
+    loadPlaceIndex(catRegion.id).then((idx) => {
+      if (cancelled || !idx) return;
+      const pts = layers.osm_points;
+      setCatResults({ key: catKey, hits: nearbyCategory(idx, cat, lon, lat).map((r) => ({ ...r, access: mappedAccess(pts, r.name, r.lon, r.lat) })) });
+    });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by category, area and search centre; access fills in when map data arrives
+  }, [catKey, layers.osm_points]);
+  const hits = catResults && catResults.key === catKey ? catResults.hits : null;
+  const pickCategory = (id: string | null) => {
+    update({ cat: id, place: null, sel: null });
+    setCatCenter(id ? viewC : null);
+  };
+  const movedFromSearch = !!(s.cat && catCenter && distanceM(catCenter[0], catCenter[1], viewC[0], viewC[1]) > 400);
 
   // Fetch the region's network in the worker as soon as a trip becomes likely.
   const warmRegion = s.dir || s.place ? (focusRegion?.id ?? null) : null;
@@ -317,7 +368,8 @@ function WorkspaceReady({ index }: { index: RegionsIndex }) {
 
   const selFile = s.sel ? LAYERS.find((l) => l.key === s.sel!.layer)?.file : undefined;
   const selData = s.sel && s.sel.layer !== "pmr" && selFile ? (layers[selFile] ?? null) : null;
-  const placeView: PlaceView | null = s.place ? { ...s.place, kind: placeMeta?.kind, detail: placeMeta?.detail } : null;
+  const placeView: PlaceView | null = s.place ? { ...s.place, name: s.place.name ?? pinName, kind: placeMeta?.kind ?? (s.place.name ? undefined : "pin"), detail: placeMeta?.detail } : null;
+  const placeAccess = s.place?.name && placeRegion?.id === region?.id ? mappedAccess(layers.osm_points, s.place.name, s.place.lon, s.place.lat) : undefined;
 
   // ------------------------------------------------------------ panel content
   let body: ReactNode = null;
@@ -332,8 +384,8 @@ function WorkspaceReady({ index }: { index: RegionsIndex }) {
       <DirectionsPanel
         regions={index.regions}
         activeRegion={region?.id ?? null}
-        from={s.from}
-        to={s.to}
+        from={s.from && { ...s.from, name: s.from.name ?? fromLabel }}
+        to={s.to && { ...s.to, name: s.to.name ?? toLabel }}
         onFrom={(h) => {
           update({ from: h ? asPlace(h) : null });
           if (h?.kind === "me") setMe([h.lon, h.lat]);
@@ -373,7 +425,34 @@ function WorkspaceReady({ index }: { index: RegionsIndex }) {
         shared={shared}
         onClose={() => update({ place: null })}
         onFocusItem={focusItem}
+        access={placeAccess}
       />
+    );
+  } else if (s.cat) {
+    body = (
+      <>
+        {movedFromSearch && (
+          <div className="flex justify-center pt-3">
+            <button type="button" onClick={() => setCatCenter(viewC)} className="rounded-full bg-ink px-4 py-2 text-sm font-bold text-white shadow hover:bg-brand-strong">
+              Search this area
+            </button>
+          </div>
+        )}
+        <CategoryResults
+          catId={s.cat}
+          results={hits}
+          loading={!hits && !!catRegion}
+          onPick={(r) => {
+            update({ place: { lon: r.lon, lat: r.lat, name: r.name } });
+            setPlaceMeta({ kind: "poi", detail: r.detail ? (r.detail.split("=")[1] ?? "").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()) : null });
+            setHover(null);
+            fly([r.lon, r.lat], 17.5);
+          }}
+          onHover={setHover}
+          onClose={() => pickCategory(null)}
+        />
+        {!catRegion && <p className="px-4 pb-4 text-sm text-ink-2">Move the map to one of the detailed areas to find places nearby.</p>}
+      </>
     );
   } else if (homeOpen) {
     body = (
@@ -423,7 +502,7 @@ function WorkspaceReady({ index }: { index: RegionsIndex }) {
   );
 
   const keyLayers = s.layers.filter((k) => available(k));
-  const mapPadding = desktop ? { top: 0, left: body || s.dir ? PANEL_W + 12 : 0, right: 0, bottom: 0 } : { top: 72, left: 0, right: 0, bottom: 0 };
+  const mapPadding = desktop ? { top: 40, left: body || s.dir ? PANEL_W + 12 : 0, right: 56, bottom: 64 } : { top: 116, left: 0, right: 0, bottom: 0 };
 
   return (
     <div className="relative h-dvh w-full overflow-hidden bg-sunken">
@@ -469,34 +548,42 @@ function WorkspaceReady({ index }: { index: RegionsIndex }) {
             initial={initial}
             routes={routes}
             notes={notes}
+            results={s.cat && !s.place && !s.dir && hits ? hits : undefined}
             hover={hover}
             pins={pins}
             padding={mapPadding}
             onRouteClick={(id) => setRouteSel(Number(id))}
+            onContextMenu={(p, at) => setCtxMenu({ p, at })}
             onMapReady={(m) => (mapRef.current = m)}
           />
         </div>
       </SheetInsetProvider>
 
       {/* Coverage chip: says what kind of data the map is showing here. */}
-      <CoverageChip region={camRegion} zoom={viewZ} loading={status === "loading"} live={!!liveCenter} className={desktop ? "top-3 left-1/2 -translate-x-1/2" : "top-[4.4rem] left-1/2 -translate-x-1/2"} desktopOffset={desktop && (!!body || s.dir) ? PANEL_W / 2 : 0} />
+      <CoverageChip region={camRegion} zoom={viewZ} loading={status === "loading"} live={!!liveCenter} className={desktop ? "top-3 left-1/2 -translate-x-1/2" : "top-[6.9rem] left-1/2 -translate-x-1/2"} desktopOffset={desktop && (!!body || s.dir) ? PANEL_W / 2 : 0} />
 
       {pickMode && (
-        <p role="status" className="absolute top-3 left-1/2 z-30 -translate-x-1/2 rounded-full bg-ink px-4 py-2 text-sm font-bold text-white shadow-lg" style={desktop ? { marginLeft: PANEL_W / 2 } : { top: "4.4rem" }}>
+        <p role="status" className="absolute top-3 left-1/2 z-30 -translate-x-1/2 rounded-full bg-ink px-4 py-2 text-sm font-bold text-white shadow-lg" style={desktop ? { marginLeft: PANEL_W / 2 } : { top: "6.9rem" }}>
           Click the map to set the {pickMode === "from" ? "start" : "destination"} · Esc to cancel
         </p>
       )}
 
       {desktop ? (
         <div className="pointer-events-none absolute inset-y-0 left-0 z-20 flex flex-col gap-2 p-3" style={{ width: PANEL_W + 24 }}>
-          {!s.dir && <div className="pointer-events-auto">{searchBar}</div>}
+          {!s.dir && <div className="pointer-events-auto shrink-0">{searchBar}</div>}
+          {!s.dir && !s.sel && (region || s.cat) && <CategoryChips active={s.cat} onPick={pickCategory} className="pointer-events-auto -mx-3 shrink-0 px-3 pb-1" />}
           {body && (
             <div className="pointer-events-auto min-h-0 overflow-y-auto overscroll-contain rounded-2xl bg-surface shadow-[0_2px_12px_-2px_rgba(20,32,28,0.28)] ring-1 ring-black/5 motion-safe:animate-[panel-in_160ms_ease-out]">{body}</div>
           )}
         </div>
       ) : (
         <>
-          {!s.dir && <div className="absolute inset-x-2 top-2 z-30">{searchBar}</div>}
+          {!s.dir && (
+            <div className="absolute inset-x-2 top-2 z-30 space-y-2">
+              {searchBar}
+              {!s.sel && (region || s.cat) && <CategoryChips active={s.cat} onPick={pickCategory} className="-mx-2 px-2 pb-1" />}
+            </div>
+          )}
           {body && (
             <BottomSheet label={s.dir ? "Directions" : s.place ? "Place" : s.sel ? "Map feature" : "Explore"} onInset={setSheetInset} resetKey={`${s.dir}-${!!s.place}-${!!s.sel}`} initialSnap="half">
               {body}
@@ -529,6 +616,19 @@ function WorkspaceReady({ index }: { index: RegionsIndex }) {
         {(region || liveCenter) && <LayersMenu enabled={enabled} available={available} onToggle={toggleLayer} onReset={() => update({ layers: [...DEFAULT_LAYERS] })} open={layersOpen} onOpenChange={setLayersOpen} />}
       </div>
 
+      {ctxMenu && (
+        <MapContextMenu
+          at={ctxMenu.at}
+          onClose={() => setCtxMenu(null)}
+          onFrom={() => update({ dir: true, from: { lon: ctxMenu.p[0], lat: ctxMenu.p[1], name: null }, to: s.dir ? s.to : (s.place ?? s.to), sel: null })}
+          onTo={() => update({ dir: true, to: { lon: ctxMenu.p[0], lat: ctxMenu.p[1], name: null }, from: s.dir ? s.from : (s.from ?? (me ? { lon: me[0], lat: me[1], name: "Your location" } : null)), sel: null })}
+          onWhatsHere={() => {
+            update({ place: { lon: ctxMenu.p[0], lat: ctxMenu.p[1], name: null }, dir: false, sel: null, cat: null });
+            setPlaceMeta(null);
+          }}
+        />
+      )}
+
       <PrefsDialog open={prefsOpen} prefs={prefs} onChange={setPrefs} onClose={() => setPrefsOpen(false)} />
       <AppMenu
         open={menuOpen}
@@ -544,6 +644,23 @@ function WorkspaceReady({ index }: { index: RegionsIndex }) {
       />
     </div>
   );
+}
+
+function usePointLabel(index: RegionsIndex, p: Place | null): string | null {
+  const [state, setState] = useState<{ key: string; label: string | null } | null>(null);
+  const key = p && !p.name ? `${p.lon},${p.lat}` : null;
+  useEffect(() => {
+    if (!key || !p) return;
+    const r = regionContaining(index, p.lon, p.lat);
+    if (!r) return;
+    let cancelled = false;
+    loadPlaceIndex(r.id).then((idx) => !cancelled && setState({ key, label: idx ? describePoint(idx, p.lon, p.lat, r.country) : null }));
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed by the point's position
+  }, [key, index]);
+  return key && state?.key === key ? state.label : null;
 }
 
 function MapButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {

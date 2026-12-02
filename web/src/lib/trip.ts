@@ -151,6 +151,28 @@ export function routeNotes(g: Graph, r: Route, steepAbove: number): RouteNote[] 
   return out.sort((a, b) => a.atM - b.atM);
 }
 
+export const ALT = { penalty: 1.6, maxOverlap: 0.7, maxStretch: 1.3, tries: 4, keep: 2 } as const;
+
+export function penaltyAlternatives(g: Graph, o: number, t: number, prefs: MobilityPrefs, strict: boolean, best: Route): Route[] {
+  const penalty = new Float64Array(g.m).fill(1);
+  const bestCost = prefRouteCost(g, best, prefs);
+  const found: Route[] = [best];
+  const out: Route[] = [];
+  for (let i = 0; i < ALT.tries && out.length < ALT.keep; i++) {
+    for (const { edge } of found[found.length - 1].edges) penalty[edge] *= ALT.penalty;
+    const r = prefPath(g, o, t, prefs, strict, penalty);
+    if (!r) break;
+    if (found.some((f) => overlap(g, f, r) > ALT.maxOverlap)) {
+      found.push(r); // still penalise it, so the next round moves further away
+      continue;
+    }
+    if (prefRouteCost(g, r, prefs) > bestCost * ALT.maxStretch) break; // only worse ones remain
+    found.push(r);
+    out.push(r);
+  }
+  return out;
+}
+
 function issuesFor(m: Candidate["metrics"], p: MobilityPrefs): string[] {
   const out: string[] = [];
   const pl = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -177,6 +199,10 @@ export function planTrip(g: Graph, a: [number, number], b: [number, number], pre
     relaxed = pref !== null;
   }
   if (pref) routes.push({ id: "prefs", origin: "preference", route: pref });
+  // Alternatives that keep the same preferences (iterative penalty method): make the edges of
+  // the paths found so far more expensive and search again. Accept a new path only if it is
+  // substantially different and not much worse by the person's own yardstick.
+  if (pref) for (const alt of penaltyAlternatives(g, o, t, prefs, !relaxed, pref)) routes.push({ id: `alt-${routes.length}`, origin: "preference", route: alt });
   const t1 = now();
 
   for (const p of PROFILES) {

@@ -8,6 +8,16 @@ multi-source accessibility-infrastructure product**, not a presentation of the o
 research (see CLAUDE.md, "Product direction"). The v1 research and the v2.0 re-evaluation
 remain available as a research archive.
 
+## Refinement milestone 1 (2026-12-02)
+The owner approved the map-first direction and asked for refinement and deeper technology.
+Done: clustered problems and a crossing hierarchy (less clutter), plain-language feature
+verdicts with expandable evidence, k-d tree spatial index, nearby category search with mapped
+access, address names for dropped pins, penalty-method alternatives that keep the person's
+preferences, a pace setting, elevation markers, and a map context menu. Planning a trip now
+takes 14–69 ms in Node after warm-up (Seattle, DC, NYC presets); both DC presets went from a
+single path to three that keep the settings plus the shortest. Tests: Vitest 215, Playwright 36.
+In progress (background): a sixth area, Columbus downtown.
+
 ## Product-first workspace (2026-12-02)
 The owner asked for AccessMap to feel like a real mapping app rather than an interactive
 research paper. Done in this milestone:

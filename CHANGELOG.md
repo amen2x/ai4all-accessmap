@@ -4,6 +4,28 @@ All notable changes to AccessMap. Dates are 2026.
 
 ## [2.1.0-dev] — unreleased (branch `feature/accessmap-v2`) — map-first, multi-source product
 
+### Refinement milestone 1 (2026-12-02): calmer map, nearby search, better alternatives
+- Map hierarchy: below zoom 15, documented problems (raised curbs, stairs without a ramp,
+  barriers mapped as impassable) are clustered with counts (`lib/issues.ts`, MapLibre
+  clustering; click a cluster to zoom in); individual crossings appear from zoom 15 with
+  problems large, unknowns medium and documented step-free crossings small and quiet. The
+  pedestrian network fades at city zoom.
+- Feature panels lead with one plain-language verdict (documented good / documented problem /
+  unknown), up to three key facts, and "Sources and evidence" expandable underneath.
+- Spatial index: a static k-d tree (`lib/kdtree.ts`, verified against brute force) over each
+  area's place index (`lib/place-index.ts`).
+- Nearby search: chips for transit, food and coffee, health, groceries, parks, libraries and
+  toilets list the nearest places with their mapped wheelchair access and pin them on the
+  map; "Search this area" after panning; shareable via `cat=`.
+- Dropped pins and points chosen on the map are named from the nearest address ("Near 1513
+  Broadway"); US addresses are shown number-first.
+- Place cards show the place's own mapped wheelchair access.
+- Directions: alternatives by the iterative penalty method that keep the person's
+  preferences (at most 70% shared length, at most 30% worse by their preference cost); a
+  "Your pace" setting for time estimates (does not change paths); markers for stairs,
+  steep stretches and unknown crossings on the elevation chart; right-click or long-press
+  the map for "Directions from / to here" and "What's here?".
+
 ### Changed (product-first map workspace, 2026-12-02)
 - `/` is now the product: a full-screen map workspace instead of a landing page. Floating
   search, place cards, directions, "Your needs" preferences, plain-language "Map details",

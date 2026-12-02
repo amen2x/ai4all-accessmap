@@ -5,6 +5,7 @@ import type { AreaAnalysis, NearbyItem } from "@/lib/analysis";
 import { LIVE_RADIUS_M } from "@/lib/osm-live";
 import type { RegionMeta, RegionsIndex } from "@/lib/regions";
 
+import { AccessTag, type Access } from "./category";
 import { IClose, IDirections, IGlobe, IShare, IStairs } from "./icons";
 import type { LoadStatus } from "./use-map-data";
 
@@ -34,7 +35,9 @@ export function PlaceCard({
   shared,
   onClose,
   onFocusItem,
+  access,
 }: {
+  access?: Access;
   place: PlaceView;
   index: RegionsIndex;
   region: RegionMeta | null;
@@ -51,7 +54,8 @@ export function PlaceCard({
   onFocusItem: (it: NearbyItem) => void;
 }) {
   const title = place.name ?? "Dropped pin";
-  const sub = [place.detail, region ? `${region.city} · ${region.name}` : null].filter(Boolean).join(" · ") || `${place.lat.toFixed(5)}, ${place.lon.toFixed(5)}`;
+  const coords = `${place.lat.toFixed(5)}, ${place.lon.toFixed(5)}`;
+  const sub = place.kind === "pin" ? [coords, region?.city].filter(Boolean).join(" · ") : [place.detail, region ? `${region.city} · ${region.name}` : null].filter(Boolean).join(" · ") || coords;
   const covered = !!region;
   return (
     <article aria-labelledby="place-title" className="pb-4">
@@ -61,6 +65,11 @@ export function PlaceCard({
             {title}
           </h2>
           <p className="mt-0.5 text-sm text-ink-3">{sub}</p>
+          {access !== undefined && (
+            <p className="mt-1.5">
+              <AccessTag access={access} />
+            </p>
+          )}
         </div>
         <button type="button" onClick={onClose} aria-label="Close place" className="-mt-1 -mr-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-2 hover:bg-sunken">
           <IClose />

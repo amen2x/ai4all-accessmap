@@ -183,7 +183,7 @@ export function analyzeArea(layers: RegionLayers, lon: number, lat: number, radi
     const acc = ps;
     eachPoint(layers.ps_labels, lon, lat, radiusM, (p, i, d) => {
       if (PS_PROBLEMS.has(p.label_type as string) && p.validation === "agreed")
-        near("ps", i, `${PS_PROBLEM_LABEL[p.label_type as string]} (crowd audit${p.severity ? `, severity ${p.severity}` : ""})`, d, layers.ps_labels!.coords[i]);
+        near("ps", i, `${PS_PROBLEM_LABEL[p.label_type as string]} reported by volunteers${typeof p.severity === "number" && p.severity >= 3 ? " (severe)" : ""}`, d, layers.ps_labels!.coords[i]);
       if (p.validation === "disputed") {
         acc.disputed++;
         return;

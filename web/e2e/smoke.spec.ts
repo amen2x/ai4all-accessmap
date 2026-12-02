@@ -1,6 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 
+import regionsIndex from "../public/data/regions/index.json" with { type: "json" };
+
 /** Fail on uncaught errors; ignore third-party basemap style warnings. */
 function trackErrors(page: Page) {
   const errors: string[] = [];
@@ -74,6 +76,22 @@ test("directions compare paths for the person's own needs", async ({ page, isMob
   expect(errors).toEqual([]);
 });
 
+test("nearby search lists places with their mapped access and opens one", async ({ page, isMobile }) => {
+  const errors = trackErrors(page);
+  await page.goto("/?c=-122.32050,47.61550,15.50");
+  await page.getByRole("group", { name: "Find nearby" }).getByRole("button", { name: "Food & coffee" }).click();
+  await expect(page.getByRole("heading", { name: "Food & coffee nearby" })).toBeVisible({ timeout: 30_000 });
+  await expect(page).toHaveURL(/cat=food/);
+  const first = page.getByRole("listitem").getByRole("button").first();
+  await expect(first).toBeVisible({ timeout: 30_000 });
+  const name = (await first.locator("span.truncate").first().textContent())?.trim() ?? "";
+  await first.click();
+  await expect(page.getByRole("heading", { level: 2, name })).toBeVisible();
+  await expect(page).toHaveURL(/[?&]p=/);
+  if (!isMobile) await expectNoSeriousA11yViolations(page);
+  expect(errors).toEqual([]);
+});
+
 test("old journey links open directions", async ({ page }) => {
   await page.goto("/journey?preset=dc-metro-convention");
   await expect(page).toHaveURL(/dir=1.*from=-77\.02862/, { timeout: 30_000 });
@@ -91,9 +109,12 @@ test("map details: weak links and evidence status explain themselves", async ({ 
   const errors = trackErrors(page);
   await page.goto("/?region=seattle-capitol-hill&layers=paths,weak&sel=weak:0");
   await expect(page.getByText(/^Critical link/).first()).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByText("Step-free network behind it")).toBeVisible();
+  // The key fact is visible at once; the evidence behind it is one tap away.
+  await expect(page.getByText("Step-free network behind it").first()).toBeVisible();
   await page.goto("/?region=seattle-capitol-hill&layers=paths,evidence&sel=evidence:30");
-  await expect(page.getByText("Decision rule")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("heading", { level: 2 })).toBeVisible({ timeout: 30_000 });
+  await page.getByText("Sources and evidence").click();
+  await expect(page.getByText("Decision rule", { exact: true }).last()).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -110,7 +131,7 @@ test("coverage page shows every region with its gaps", async ({ page }) => {
   const errors = trackErrors(page);
   await page.goto("/coverage");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("missing");
-  await expect(page.getByRole("article")).toHaveCount(5);
+  await expect(page.getByRole("article")).toHaveCount(regionsIndex.regions.length);
   await expect(page.getByRole("img", { name: /OSM documentation index.*Seattle/ })).toBeVisible();
   await expectNoSeriousA11yViolations(page);
   expect(errors).toEqual([]);

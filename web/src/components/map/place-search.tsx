@@ -3,7 +3,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { DESTINATIONS } from "@/lib/destinations";
-import { KIND_LABEL, parseCoordinates, searchWorld, type LocationResult, type WorldResult } from "@/lib/location-search";
+import { formatAddress, KIND_LABEL, parseCoordinates, searchWorld, type LocationResult, type WorldResult } from "@/lib/location-search";
 import type { RegionMeta } from "@/lib/regions";
 
 import { IClock, IClose, IGlobe, ILocate, IPin, ISearch, IStreet } from "./icons";
@@ -163,6 +163,7 @@ export function PlaceSearch({
     return out;
   }, [editing, offerMyLocation, recent, coord, results, q, world]);
 
+  const countryOf = (id: string) => regions.find((x) => x.id === id)?.country;
   const regionName = (id: string) => {
     const r = regions.find((x) => x.id === id);
     return r ? `${r.city}` : id;
@@ -211,7 +212,7 @@ export function PlaceSearch({
       case "example":
         return finish(o.hit);
       case "local":
-        return finish({ lon: o.r.lon, lat: o.r.lat, name: o.r.name, kind: o.r.kind, detail: describeHit(o.r), zoom: o.r.kind === "place" ? 16 : 17.5 });
+        return finish({ lon: o.r.lon, lat: o.r.lat, name: o.r.kind === "address" ? formatAddress(o.r.name, countryOf(o.r.regionId)) : o.r.name, kind: o.r.kind, detail: describeHit(o.r), zoom: o.r.kind === "place" ? 16 : 17.5 });
       case "world-search":
         return runWorld();
       case "world":
@@ -380,7 +381,7 @@ export function PlaceSearch({
                     </Bubble>
                     <span className="min-w-0">
                       <span className="block truncate font-bold">
-                        <Highlight text={o.r.name} q={q} />
+                        <Highlight text={o.r.kind === "address" ? formatAddress(o.r.name, countryOf(o.r.regionId)) : o.r.name} q={q} />
                         {o.r.match === "different_number" && <span className="ml-2 rounded bg-fails-soft px-1 text-xs font-normal text-fails">different house number</span>}
                       </span>
                       <span className="block truncate text-xs text-ink-3">

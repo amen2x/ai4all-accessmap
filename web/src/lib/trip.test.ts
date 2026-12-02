@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { DEFAULT_PREFS, describePrefs, parsePrefs, prefEdgeCost, prefPath, prefRouteCost, presetOf, PRESETS, snapPrefs, type MobilityPrefs } from "./preferences";
 import { buildGraph, routeMetrics, shortestPath, snapAllowed, type Graph, type GraphFile } from "./routing";
-import { overlap, planTrip, routeNotes } from "./trip";
+import { ALT, overlap, penaltyAlternatives, planTrip, routeNotes } from "./trip";
 
 const g: Graph = buildGraph(JSON.parse(readFileSync(path.join(process.cwd(), "public", "data", "regions", "seattle-capitol-hill", "graph.json"), "utf-8")) as GraphFile);
 
@@ -107,6 +107,31 @@ describe("planTrip", () => {
   it("is deterministic", () => {
     const again = planTrip(g, A, B, MANUAL);
     expect(again.candidates.map((c) => [c.id, Math.round(c.metrics.length_m)])).toEqual(res.candidates.map((c) => [c.id, Math.round(c.metrics.length_m)]));
+  });
+});
+
+describe("penalty alternatives", () => {
+  it("are distinct from the best path and from each other, and not much worse by the same preferences", () => {
+    for (const prefs of [MANUAL, WALK]) {
+      const o = snapPrefs(g, A[0], A[1], prefs);
+      const t = snapPrefs(g, B[0], B[1], prefs);
+      const strict = prefPath(g, o, t, prefs, true);
+      const best = strict ?? prefPath(g, o, t, prefs, false)!;
+      const alts = penaltyAlternatives(g, o, t, prefs, !!strict, best);
+      expect(alts.length).toBeLessThanOrEqual(ALT.keep);
+      const all = [best, ...alts];
+      for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) expect(overlap(g, all[i], all[j])).toBeLessThanOrEqual(ALT.maxOverlap + 1e-9);
+      for (const a of alts) {
+        expect(prefRouteCost(g, a, prefs)).toBeLessThanOrEqual(prefRouteCost(g, best, prefs) * ALT.maxStretch + 1e-6);
+        expect(a.nodes[0]).toBe(o);
+        expect(a.nodes[a.nodes.length - 1]).toBe(t);
+      }
+    }
+  });
+
+  it("are among the trip's candidates when they survive de-duplication", () => {
+    const res = planTrip(g, A, B, WALK);
+    expect(res.candidates.some((c) => c.id.startsWith("alt-") || c.origin !== "preference")).toBe(true);
   });
 });
 

@@ -26,6 +26,7 @@ import {
 } from "@/lib/explore-layers";
 import type { DecodedLayer } from "@/lib/layers";
 import { toGeoJson } from "@/lib/layers";
+import { collectIssues, issuesGeoJson } from "@/lib/issues";
 import { statusExpression } from "@/lib/map-style";
 import type { RegionMeta } from "@/lib/regions";
 
@@ -51,6 +52,8 @@ export interface ExploreMapProps {
   routes?: Array<{ id: string; coords: number[][]; selected: boolean }>;
   /** Points of interest along the selected path (stairs, unknown crossings, steep stretches...). */
   notes?: Array<{ kind: string; lon: number; lat: number }>;
+  /** Results of a nearby category search. */
+  results?: Array<{ lon: number; lat: number }>;
   /** One highlighted point (elevation-profile hover, a focused note). */
   hover?: [number, number] | null;
   /** Place, start and destination pins. */
@@ -62,6 +65,8 @@ export interface ExploreMapProps {
   /** Space covered by floating panels (px), so the camera centres on the visible map. */
   padding?: { top: number; right: number; bottom: number; left: number };
   onRouteClick?: (id: string) => void;
+  /** Right-click, or a long press on touch screens: a point and where on screen it was. */
+  onContextMenu?: (lonLat: [number, number], at: { x: number; y: number }) => void;
   onMapReady?: (map: MlMap) => void;
 }
 
@@ -119,6 +124,17 @@ const zoomScaled = (perZoom: [number, number, number], value: ExpressionSpecific
   "interpolate", ["linear"], ["zoom"], 13, ["*", perZoom[0], value], 16, ["*", perZoom[1], value], 19, ["*", perZoom[2], value],
 ];
 const PS_SIZE: ExpressionSpecification = ["case", ["in", ["get", "label_type"], ["literal", ["NoCurbRamp", "Obstacle", "SurfaceProblem", "NoSidewalk"]]], ["+", 0.8, ["*", 0.25, ["coalesce", ["get", "severity"], 1]]], 1];
+/** The pedestrian network is context at city zoom and detail at street zoom. */
+const PATH_OPACITY: ExpressionSpecification = ["interpolate", ["linear"], ["zoom"], 13, 0.3, 15, 0.55, 17, 0.9];
+/** Below this zoom, documented problems are clustered and individual crossings are hidden. */
+export const ISSUE_ZOOM = 15;
+/** Problems read first, unknowns second, documented step-free crossings stay quiet. */
+const CROSSING_RADIUS: ExpressionSpecification = [
+  "interpolate", ["linear"], ["zoom"],
+  15, ["match", ["get", "kerb_status"], "raised", 4.5, "step_free", 2.2, 3.2],
+  17, ["match", ["get", "kerb_status"], "raised", 7, "step_free", 3.8, 5.2],
+  19, ["match", ["get", "kerb_status"], "raised", 11, "step_free", 6.5, 8.5],
+];
 /** Trip paths: the selected one in the brand colour on a dark casing, alternatives muted. */
 const ROUTE_MAIN = "#1f5fad";
 const ROUTE_CASING = "#123d73";
@@ -165,12 +181,12 @@ export function layerSpecs(): LayerSpecification[] {
     { id: "x-sidewalks-dash", type: "line", source: "sidewalks", filter: ["==", ["get", "condition"], null], paint: { "line-color": C.unknown, "line-width": lw(2.5), "line-dasharray": [2, 1.5] } },
     { id: "x-pmr", type: "line", source: "pmr", filter: ["!=", PMR_STATUS, "unknown"], paint: { "line-color": ["match", PMR_STATUS, "meets", C.good, C.bad], "line-width": lw(2.6) } },
     { id: "x-pmr-dash", type: "line", source: "pmr", filter: ["==", PMR_STATUS, "unknown"], paint: { "line-color": C.unknown, "line-width": lw(2.2), "line-dasharray": [2, 1.5] } },
-    { id: "x-paths", type: "line", source: "osm_paths", paint: { "line-color": C.ink2, "line-width": lw(2.2) } },
-    { id: "x-paths-dash", type: "line", source: "osm_paths", paint: { "line-color": C.unknown, "line-width": lw(2.2), "line-dasharray": [1.6, 1.4] } },
+    { id: "x-paths", type: "line", source: "osm_paths", paint: { "line-color": C.ink2, "line-width": lw(2.2), "line-opacity": PATH_OPACITY } },
+    { id: "x-paths-dash", type: "line", source: "osm_paths", paint: { "line-color": C.unknown, "line-width": lw(2.2), "line-dasharray": [1.6, 1.4], "line-opacity": PATH_OPACITY } },
     { id: "x-ramps", type: "circle", minzoom: 13.5, source: "ramps", paint: { "circle-radius": radius(4), "circle-color": rampColor, "circle-stroke-color": ["case", ["==", ["get", "presence"], "missing"], C.paper, C.bad], "circle-stroke-width": ["case", ["in", ["get", "condition"], ["literal", ["poor", "very_poor", "non_compliant"]]], 2, steepRamp, 2, ["==", ["get", "presence"], "missing"], 1.2, 0] } },
     { id: "x-kerbs", type: "circle", minzoom: 15, source: "osm_points", filter: kindFilter("kerb"), paint: { "circle-radius": radius(3), "circle-color": kerbColor, "circle-stroke-color": C.paper, "circle-stroke-width": 0.8 } },
-    { id: "x-crossings", type: "circle", minzoom: 14, source: "osm_points", filter: kindFilter("crossing"), paint: { "circle-radius": radius(5), "circle-color": ["case", ["==", ["get", "kerb_status"], "undocumented"], C.paper, crossingColor], "circle-stroke-color": ["case", ["==", ["get", "kerb_status"], "undocumented"], C.unknown, C.paper], "circle-stroke-width": ["case", ["==", ["get", "kerb_status"], "undocumented"], 1.8, 1.2] } },
-    { id: "x-barriers", type: "circle", minzoom: 14, source: "osm_points", filter: kindFilter("barrier"), paint: { "circle-radius": radius(3.5), "circle-color": ["case", ["==", ["get", "wheelchair"], "no"], C.bad, C.ink], "circle-stroke-color": C.paper, "circle-stroke-width": 1 } },
+    { id: "x-crossings", type: "circle", minzoom: ISSUE_ZOOM, source: "osm_points", filter: kindFilter("crossing"), paint: { "circle-radius": CROSSING_RADIUS, "circle-color": ["case", ["==", ["get", "kerb_status"], "undocumented"], C.paper, crossingColor], "circle-opacity": ["case", ["==", ["get", "kerb_status"], "step_free"], 0.8, 1], "circle-stroke-color": ["case", ["==", ["get", "kerb_status"], "undocumented"], C.unknown, C.paper], "circle-stroke-width": ["case", ["==", ["get", "kerb_status"], "undocumented"], 1.6, ["==", ["get", "kerb_status"], "raised"], 1.6, 0.8] } },
+    { id: "x-barriers", type: "circle", minzoom: ISSUE_ZOOM, source: "osm_points", filter: kindFilter("barrier"), paint: { "circle-radius": radius(3.5), "circle-color": ["case", ["==", ["get", "wheelchair"], "no"], C.bad, C.ink], "circle-stroke-color": C.paper, "circle-stroke-width": 1 } },
     { id: "x-places", type: "circle", minzoom: 15, source: "osm_points", filter: ["all", kindFilter("place"), ["!=", ["get", "name"], null]], paint: { "circle-radius": radius(3.6), "circle-color": ["case", ["any", ["==", ["get", "wheelchair"], null], ["==", ["get", "wheelchair"], "limited"]], C.paper, placeColor], "circle-stroke-color": placeColor, "circle-stroke-width": ["case", ["==", ["get", "wheelchair"], null], 1.2, 1.8] } },
     { id: "x-entrances", type: "circle", minzoom: 15, source: "osm_points", filter: kindFilter("entrance"), paint: { "circle-radius": radius(4.2), "circle-color": ["match", ["to-string", ["get", "step_free"]], "true", C.good, "false", C.bad, C.paper], "circle-stroke-color": ["match", ["to-string", ["get", "step_free"]], "true", C.paper, "false", C.paper, C.unknown], "circle-stroke-width": 1.6 } },
     { id: "x-ps", type: "circle", minzoom: 13.5, source: "ps_labels", filter: ["!=", ["get", "validation"], "disputed"], paint: { "circle-radius": zoomScaled([1.44, 3.2, 6.4], PS_SIZE), "circle-color": ["case", ["==", ["get", "validation"], "unvalidated"], C.paper, psColor], "circle-stroke-color": ["case", ["==", ["get", "validation"], "unvalidated"], psColor, C.paper], "circle-stroke-width": 1.4 } },
@@ -183,7 +199,10 @@ export function layerSpecs(): LayerSpecification[] {
     { id: "w-route-casing", type: "line", source: "routes", filter: ["get", "selected"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ROUTE_CASING, "line-width": ["interpolate", ["linear"], ["zoom"], 13, 6, 17, 13] } },
     { id: "w-route", type: "line", source: "routes", filter: ["get", "selected"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ROUTE_MAIN, "line-width": ["interpolate", ["linear"], ["zoom"], 13, 4, 17, 9] } },
     { id: "w-notes", type: "circle", source: "notes", minzoom: 13.5, paint: { "circle-radius": radius(5.5), "circle-color": ["match", ["get", "kind"], "unknown_crossing", C.paper, "steep", "#e5953d", "no_sidewalk", C.unknown, C.bad], "circle-stroke-color": ["match", ["get", "kind"], "unknown_crossing", C.ink, C.paper], "circle-stroke-width": 2 } },
+    { id: "w-results", type: "circle", source: "results", paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 13, 5, 17, 8], "circle-color": C.brand, "circle-stroke-color": C.paper, "circle-stroke-width": 2 } },
     { id: "w-hover", type: "circle", source: "hover", paint: { "circle-radius": 8, "circle-color": "#ffc83d", "circle-stroke-color": C.ink, "circle-stroke-width": 2.5 } },
+    { id: "x-issues-cluster", type: "circle", source: "issues", maxzoom: ISSUE_ZOOM, filter: ["has", "point_count"], paint: { "circle-color": C.bad, "circle-opacity": 0.88, "circle-radius": ["step", ["get", "point_count"], 9, 5, 12, 20, 15, 60, 19], "circle-stroke-color": C.paper, "circle-stroke-width": 2 } },
+    { id: "x-issues-point", type: "circle", source: "issues", maxzoom: ISSUE_ZOOM, filter: ["!", ["has", "point_count"]], paint: { "circle-color": C.bad, "circle-radius": ["interpolate", ["linear"], ["zoom"], 12, 3, 15, 5], "circle-stroke-color": C.paper, "circle-stroke-width": 1.5 } },
     { id: "x-circle-fill", type: "fill", source: "circles", filter: ["!=", ["get", "id"], "live"], paint: { "fill-color": ["match", ["get", "id"], "a", C.brand, C.violet], "fill-opacity": 0.07 } },
     { id: "x-circle-line", type: "line", source: "circles", paint: { "line-color": ["match", ["get", "id"], "a", C.brand, "live", C.ink3, C.violet], "line-width": ["match", ["get", "id"], "live", 1.2, 2], "line-dasharray": [2, 1] } },
     { id: "x-sel-line", type: "line", source: "selection", filter: ["==", ["geometry-type"], "LineString"], paint: { "line-color": "#ffc83d", "line-width": lw(7), "line-opacity": 0.95 } },
@@ -208,6 +227,9 @@ const VISIBILITY: Record<string, LayerKey | "always"> = {
   "x-kerbs": "kerbs",
   "x-crossings": "crossings",
   "x-barriers": "barriers",
+  "x-issues-cluster": "crossings",
+  "x-issues-point": "crossings",
+  "x-issues-count": "crossings",
   "x-places": "places",
   "x-entrances": "entrances",
   "x-evidence": "evidence",
@@ -217,7 +239,7 @@ const VISIBILITY: Record<string, LayerKey | "always"> = {
   "x-disagree": "disagree",
 };
 
-const SOURCES = ["routes", "notes", "hover", "regions", "weak_links", "evidence", "disagreements", "survey_targets", "coverage", "ps_streets", "sidewalks", "pmr", "osm_paths", "ramps", "osm_points", "ps_labels", "circles", "selection"];
+const SOURCES = ["results", "issues", "routes", "notes", "hover", "regions", "weak_links", "evidence", "disagreements", "survey_targets", "coverage", "ps_streets", "sidewalks", "pmr", "osm_paths", "ramps", "osm_points", "ps_labels", "circles", "selection"];
 
 export function ExploreMap(props: ExploreMapProps) {
   const container = useRef<HTMLDivElement>(null);
@@ -250,8 +272,11 @@ export function ExploreMap(props: ExploreMapProps) {
       { ...start, maxZoom: 20, minZoom: 1.5 },
       (map) => {
         mapRef.current = map;
-        for (const id of SOURCES) if (!map.getSource(id)) map.addSource(id, { type: "geojson", data: geo.current[id] ?? EMPTY });
+        for (const id of SOURCES)
+          if (!map.getSource(id))
+            map.addSource(id, id === "issues" ? { type: "geojson", data: geo.current[id] ?? EMPTY, cluster: true, clusterRadius: 44, clusterMaxZoom: ISSUE_ZOOM - 1 } : { type: "geojson", data: geo.current[id] ?? EMPTY });
         for (const spec of layerSpecs()) if (!map.getLayer(spec.id)) map.addLayer(spec);
+        addClusterCounts(map);
         setReady(true);
       },
       () => setBasemapFailed(true),
@@ -273,6 +298,24 @@ export function ExploreMap(props: ExploreMapProps) {
         const routeHit = map.getLayer("w-route-alt") ? map.queryRenderedFeatures([[e.point.x - 6, e.point.y - 6], [e.point.x + 6, e.point.y + 6]], { layers: ["w-route-alt"] })[0] : undefined;
         if (routeHit && cur.onRouteClick) {
           cur.onRouteClick(String(routeHit.properties?.id));
+          return;
+        }
+        const near: [[number, number], [number, number]] = [
+          [e.point.x - 8, e.point.y - 8],
+          [e.point.x + 8, e.point.y + 8],
+        ];
+        const cluster = map.getLayer("x-issues-cluster") ? map.queryRenderedFeatures(near, { layers: ["x-issues-cluster"] })[0] : undefined;
+        if (cluster) {
+          const src = map.getSource("issues") as GeoJSONSource;
+          src.getClusterExpansionZoom(Number(cluster.properties?.cluster_id)).then((z) => {
+            const g = cluster.geometry as GeoJSON.Point;
+            map.easeTo({ center: g.coordinates as [number, number], zoom: Math.max(z, map.getZoom() + 1), duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 600 });
+          });
+          return;
+        }
+        const single = map.getLayer("x-issues-point") ? map.queryRenderedFeatures(near, { layers: ["x-issues-point"] })[0] : undefined;
+        if (single) {
+          cur.onSelect({ layer: single.properties?.l as LayerKey, index: Number(single.properties?.i) });
           return;
         }
         const pad = 6;
@@ -297,12 +340,34 @@ export function ExploreMap(props: ExploreMapProps) {
           cur.onEmptyClick?.([e.lngLat.lng, e.lngLat.lat]);
         }
       });
+      map.on("contextmenu", (e: MapMouseEvent) => {
+        e.preventDefault();
+        latest.current.onContextMenu?.([e.lngLat.lng, e.lngLat.lat], { x: e.point.x, y: e.point.y });
+      });
+      // Long press (touch): no built-in event, so time a still single-finger touch.
+      let press: number | null = null;
+      const cancelPress = () => {
+        if (press !== null) window.clearTimeout(press);
+        press = null;
+      };
+      map.on("touchstart", (e) => {
+        cancelPress();
+        if (e.points.length !== 1) return;
+        const { lngLat, point } = e;
+        press = window.setTimeout(() => {
+          press = null;
+          latest.current.onContextMenu?.([lngLat.lng, lngLat.lat], { x: point.x, y: point.y });
+        }, 550);
+      });
+      map.on("touchmove", cancelPress);
+      map.on("touchend", cancelPress);
+      map.on("movestart", cancelPress);
       map.on("moveend", () => {
         const c = map.getCenter();
         latest.current.onMoveEnd([c.lng, c.lat], map.getZoom());
       });
       latest.current.onMapReady?.(map);
-      for (const id of [...Object.keys(INTERACTIVE), "w-route-alt"]) {
+      for (const id of [...Object.keys(INTERACTIVE), "w-route-alt", "x-issues-cluster", "x-issues-point"]) {
         map.on("mouseenter", id, () => (map.getCanvas().style.cursor = "pointer"));
         map.on("mouseleave", id, () => (map.getCanvas().style.cursor = ""));
       }
@@ -383,6 +448,8 @@ export function ExploreMap(props: ExploreMapProps) {
   useEffect(() => {
     if (!ready) return;
     const d = props.data;
+    if (uploaded.current.get("osm_points") !== (d.osm_points ?? null) || uploaded.current.get("osm_paths") !== (d.osm_paths ?? null))
+      setData("issues", issuesGeoJson(collectIssues({ osm_points: d.osm_points, osm_paths: d.osm_paths })));
     for (const id of ["coverage", "osm_paths", "osm_points", "ps_labels", "ps_streets", "ramps", "sidewalks", "survey_targets", "disagreements", "evidence", "weak_links"]) {
       const layer = d[id] ?? null;
       if (uploaded.current.has(id) && uploaded.current.get(id) === layer) continue;
@@ -400,6 +467,7 @@ export function ExploreMap(props: ExploreMapProps) {
     const map = mapRef.current;
     if (!ready || !map) return;
     for (const [id, key] of Object.entries(VISIBILITY)) {
+      if (!map.getLayer(id)) continue; // optional layers (e.g. cluster counts need basemap glyphs)
       const on = key === "always" || props.enabled.has(key);
       map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
     }
@@ -440,6 +508,10 @@ export function ExploreMap(props: ExploreMapProps) {
     if (!ready) return;
     setData("notes", { type: "FeatureCollection", features: (props.notes ?? []).map((n) => ({ type: "Feature", properties: { kind: n.kind }, geometry: { type: "Point", coordinates: [n.lon, n.lat] } })) });
   }, [ready, props.notes]);
+  useEffect(() => {
+    if (!ready) return;
+    setData("results", { type: "FeatureCollection", features: (props.results ?? []).map((r, i) => ({ type: "Feature", properties: { i }, geometry: { type: "Point", coordinates: [r.lon, r.lat] } })) });
+  }, [ready, props.results]);
   useEffect(() => {
     if (!ready) return;
     const h = props.hover;
@@ -496,6 +568,17 @@ export function ExploreMap(props: ExploreMapProps) {
         </p>
       )}
     </div>
+  );
+}
+
+/** Cluster counts as text, only when the basemap provides glyphs (the offline fallback style has none). */
+function addClusterCounts(map: MlMap) {
+  const style = map.getStyle();
+  if (!style.glyphs || map.getLayer("x-issues-count")) return;
+  const font = style.layers.map((l) => (l.type === "symbol" ? (l.layout?.["text-font"] as string[] | undefined) : undefined)).find((f) => Array.isArray(f)) ?? ["Noto Sans Regular"];
+  map.addLayer(
+    { id: "x-issues-count", type: "symbol", source: "issues", maxzoom: ISSUE_ZOOM, filter: ["has", "point_count"], layout: { "text-field": ["get", "point_count_abbreviated"], "text-font": font, "text-size": 11, "text-allow-overlap": true }, paint: { "text-color": "#ffffff" } },
+    "x-circle-fill",
   );
 }
 

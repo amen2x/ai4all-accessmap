@@ -71,7 +71,7 @@ export function PrefsDialog({ open, prefs, onChange, onClose }: { open: boolean;
                   key={p.id}
                   type="button"
                   aria-pressed={preset === p.id}
-                  onClick={() => onChange({ ...p.prefs })}
+                  onClick={() => onChange({ ...p.prefs, pace: prefs.pace })}
                   className="rounded-xl border border-rule-strong px-3 py-2 text-left text-sm hover:border-ink aria-pressed:border-meets aria-pressed:bg-meets-soft aria-pressed:font-bold"
                 >
                   {p.label}
@@ -103,6 +103,17 @@ export function PrefsDialog({ open, prefs, onChange, onClose }: { open: boolean;
               { value: "accept", label: "Don't mind" },
             ]}
             onChange={(v) => set({ unknowns: v })}
+          />
+          <Segmented
+            legend="Your pace"
+            hint="Only changes the time estimates"
+            value={prefs.pace}
+            choices={[
+              { value: "unhurried", label: "Unhurried" },
+              { value: "average", label: "Average" },
+              { value: "brisk", label: "Brisk" },
+            ]}
+            onChange={(v) => set({ pace: v })}
           />
           <Segmented
             legend="Rough surfaces"

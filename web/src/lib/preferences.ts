@@ -33,7 +33,13 @@ export interface MobilityPrefs {
   hills: "avoid" | "some" | "ignore";
   unknowns: "avoid" | "minimise" | "accept";
   surface: "avoid_rough" | "allow";
+  /** Only for time estimates; never changes which path is chosen. */
+  pace: Pace;
 }
+
+export type Pace = "unhurried" | "average" | "brisk";
+/** Metres per second for each pace. 1.2 m/s is a common planning figure for walking; many people, and many wheelchair users, are slower or faster. */
+export const PACE_MPS: Record<Pace, number> = { unhurried: 0.8, average: 1.2, brisk: 1.5 };
 
 export const DEFAULT_PREFS: MobilityPrefs = {
   stairs: "avoid",
@@ -43,14 +49,15 @@ export const DEFAULT_PREFS: MobilityPrefs = {
   hills: "some",
   unknowns: "minimise",
   surface: "allow",
+  pace: "average",
 };
 
 export const PRESETS: Array<{ id: string; label: string; prefs: MobilityPrefs }> = [
-  { id: "manual", label: "Manual wheelchair", prefs: { stairs: "avoid", kerbs: "avoid", barriers: "avoid", maxIncline: 0.08, hills: "avoid", unknowns: "minimise", surface: "avoid_rough" } },
-  { id: "power", label: "Power wheelchair or scooter", prefs: { stairs: "avoid", kerbs: "avoid", barriers: "avoid", maxIncline: 0.12, hills: "some", unknowns: "minimise", surface: "allow" } },
-  { id: "walker", label: "Walker, cane or crutches", prefs: { stairs: "avoid", kerbs: "allow", barriers: "allow", maxIncline: null, hills: "avoid", unknowns: "accept", surface: "avoid_rough" } },
-  { id: "stroller", label: "Stroller or luggage", prefs: { stairs: "avoid", kerbs: "allow", barriers: "avoid", maxIncline: null, hills: "some", unknowns: "accept", surface: "allow" } },
-  { id: "walk", label: "Just the shortest walk", prefs: { stairs: "allow", kerbs: "allow", barriers: "allow", maxIncline: null, hills: "ignore", unknowns: "accept", surface: "allow" } },
+  { id: "manual", label: "Manual wheelchair", prefs: { stairs: "avoid", kerbs: "avoid", barriers: "avoid", maxIncline: 0.08, hills: "avoid", unknowns: "minimise", surface: "avoid_rough", pace: "average" } },
+  { id: "power", label: "Power wheelchair or scooter", prefs: { stairs: "avoid", kerbs: "avoid", barriers: "avoid", maxIncline: 0.12, hills: "some", unknowns: "minimise", surface: "allow", pace: "average" } },
+  { id: "walker", label: "Walker, cane or crutches", prefs: { stairs: "avoid", kerbs: "allow", barriers: "allow", maxIncline: null, hills: "avoid", unknowns: "accept", surface: "avoid_rough", pace: "average" } },
+  { id: "stroller", label: "Stroller or luggage", prefs: { stairs: "avoid", kerbs: "allow", barriers: "avoid", maxIncline: null, hills: "some", unknowns: "accept", surface: "allow", pace: "average" } },
+  { id: "walk", label: "Just the shortest walk", prefs: { stairs: "allow", kerbs: "allow", barriers: "allow", maxIncline: null, hills: "ignore", unknowns: "accept", surface: "allow", pace: "average" } },
 ];
 
 export const INCLINE_CHOICES: Array<{ value: number | null; label: string }> = [
@@ -74,6 +81,7 @@ export function parsePrefs(raw: unknown): MobilityPrefs {
     hills: pick(p.hills, ["avoid", "some", "ignore"], DEFAULT_PREFS.hills),
     unknowns: pick(p.unknowns, ["avoid", "minimise", "accept"], DEFAULT_PREFS.unknowns),
     surface: pick(p.surface, ["avoid_rough", "allow"], DEFAULT_PREFS.surface),
+    pace: pick(p.pace, ["unhurried", "average", "brisk"], DEFAULT_PREFS.pace),
   };
 }
 
@@ -95,7 +103,7 @@ export function savePrefs(p: MobilityPrefs): void {
 }
 
 export function presetOf(p: MobilityPrefs): string | null {
-  return PRESETS.find((x) => (Object.keys(x.prefs) as Array<keyof MobilityPrefs>).every((k) => x.prefs[k] === p[k]))?.id ?? null;
+  return PRESETS.find((x) => (Object.keys(x.prefs) as Array<keyof MobilityPrefs>).every((k) => k === "pace" || x.prefs[k] === p[k]))?.id ?? null;
 }
 
 /** One-line summary for the directions panel. */
@@ -202,8 +210,11 @@ export function snapPrefs(g: Graph, lon: number, lat: number, p: MobilityPrefs):
   return best >= 0 ? best : any;
 }
 
-/** Dijkstra with preference costs. Returns null when no path exists under `strict`. */
-export function prefPath(g: Graph, origin: number, dest: number, p: MobilityPrefs, strict: boolean): Route | null {
+/**
+ * Dijkstra with preference costs. Returns null when no path exists under `strict`.
+ * `penalty` (optional, per edge, >= 1) multiplies edge costs; used to find alternatives.
+ */
+export function prefPath(g: Graph, origin: number, dest: number, p: MobilityPrefs, strict: boolean, penalty?: Float64Array): Route | null {
   const dist = new Float64Array(g.n).fill(Infinity);
   const prevEdge = new Int32Array(g.n).fill(-1);
   const prevDir = new Int8Array(g.n);
@@ -221,8 +232,9 @@ export function prefPath(g: Graph, origin: number, dest: number, p: MobilityPref
       const dir = g.adjDir[k];
       const v = dir === 1 ? g.file.edges.b[e] : g.file.edges.a[e];
       if (done[v]) continue;
-      const c = prefEdgeCost(g, e, dir, p, strict);
-      if (c === null) continue;
+      const c0 = prefEdgeCost(g, e, dir, p, strict);
+      if (c0 === null) continue;
+      const c = penalty ? c0 * penalty[e] : c0;
       const nc = v === dest ? 0 : prefNodeCost(g, v, p, strict);
       if (nc === null) continue;
       const nd = d + c + nc;

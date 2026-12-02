@@ -33,7 +33,7 @@ export const LEGENDS: Partial<Record<LayerKey, LegendItem[]>> = {
   evidence: EVIDENCE_LEGEND,
   weak: WEAK_LEGEND,
   coverage: COVERAGE_LEGEND,
-  crossings: CROSSING_LEGEND,
+  crossings: [{ label: "Numbered: documented problems in this area (zoom in)", color: "#b93d0b", shape: "dot" }, ...CROSSING_LEGEND],
   kerbs: KERB_LEGEND,
   barriers: BARRIER_LEGEND,
   places: PLACE_LEGEND,

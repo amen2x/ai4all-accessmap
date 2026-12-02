@@ -6,7 +6,7 @@ import { layerSpecs } from "@/components/explore/explore-map";
 import fixture from "./__fixtures__/layer_parity.json";
 import { analyzeArea, distanceM } from "./analysis";
 import { decodeLayer, toGeoJson, type DecodedLayer, type LayerFile } from "./layers";
-import { Gazetteer, parseCoordinates, type GazEntry } from "./location-search";
+import { formatAddress, Gazetteer, parseCoordinates, type GazEntry } from "./location-search";
 import { EMPTY_STATE, fromLegacy, parseWorkspace, serializeWorkspace } from "./workspace-state";
 
 describe("layer codec parity with Python", () => {
@@ -35,7 +35,7 @@ describe("layer codec parity with Python", () => {
 describe("explorer map style", () => {
   it("every layer is valid MapLibre style spec", () => {
     const sources = Object.fromEntries(
-      ["routes", "notes", "hover", "regions", "weak_links", "evidence", "disagreements", "survey_targets", "coverage", "ps_streets", "sidewalks", "pmr", "osm_paths", "ramps", "osm_points", "ps_labels", "circles", "selection"].map((id) => [
+      ["results", "issues", "routes", "notes", "hover", "regions", "weak_links", "evidence", "disagreements", "survey_targets", "coverage", "ps_streets", "sidewalks", "pmr", "osm_paths", "ramps", "osm_points", "ps_labels", "circles", "selection"].map((id) => [
         id,
         { type: "geojson", data: { type: "FeatureCollection", features: [] } },
       ]),
@@ -214,5 +214,14 @@ describe("workspace URL state", () => {
     const preset = parseWorkspace(fromLegacy("journey", "?preset=dc-metro-convention"));
     expect(preset.from?.name).toBe("Metro Center");
     expect(fromLegacy("explore", "?q=library")).toContain("q=library");
+  });
+});
+
+describe("formatAddress", () => {
+  it("puts the house number first in the US and leaves other countries alone", () => {
+    expect(formatAddress("Broadway 1513", "US")).toBe("1513 Broadway");
+    expect(formatAddress("East Pine Street 900A", "US")).toBe("900A East Pine Street");
+    expect(formatAddress("Kloveniersburgwal 12", "NL")).toBe("Kloveniersburgwal 12");
+    expect(formatAddress("Broadway", "US")).toBe("Broadway");
   });
 });

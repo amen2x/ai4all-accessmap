@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { ElevationChart } from "@/components/journey/elevation-profile";
 import { TRIP_PRESETS } from "@/lib/destinations";
-import { describePrefs, type MobilityPrefs } from "@/lib/preferences";
+import { describePrefs, PACE_MPS, type MobilityPrefs } from "@/lib/preferences";
 import type { RegionMeta } from "@/lib/regions";
 import { TAG_LABEL, type Candidate, type NoteKind, type RouteNote, type TripResult } from "@/lib/trip";
 import type { Place } from "@/lib/workspace-state";
@@ -20,8 +20,8 @@ export type TripState =
   | { status: "unsupported"; reason: "outside" | "different_regions" };
 
 const fmtM = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m / 10) * 10} m`);
-/** At 1.2 m/s, a common planning pace for walking; many people move faster or slower. */
-const fmtMin = (m: number) => `${Math.max(1, Math.round(m / 1.2 / 60))} min`;
+/** Minutes at the person's chosen pace (see PACE_MPS). */
+const fmtMin = (m: number, mps: number) => `${Math.max(1, Math.round(m / mps / 60))} min`;
 
 export const NOTE_TEXT: Record<NoteKind, string> = {
   stairs: "Stairs",
@@ -214,7 +214,7 @@ export function DirectionsPanel({
             )}
             <div role="radiogroup" aria-label="Paths" className="mt-1">
               {visible.map((c, i) => (
-                <RouteCard key={c.id} c={c} on={i === selected} onSelect={() => onSelect(i)} />
+                <RouteCard key={c.id} c={c} on={i === selected} onSelect={() => onSelect(i)} mps={PACE_MPS[prefs.pace]} />
               ))}
             </div>
             {result.partial && (
@@ -231,7 +231,7 @@ export function DirectionsPanel({
             {cands[selected] && <RouteDetail c={cands[selected]} onHover={onHover} onFocus={onFocus} />}
             <p className="mx-4 mt-4 text-xs leading-relaxed text-ink-3">
               These paths compare what sources document. They are not turn-by-turn directions and nothing here confirms a path is accessible: conditions change, and anything
-              no source records is shown as unknown. Times assume 1.2 m/s.{" "}
+              no source records is shown as unknown. Times use your pace ({PACE_MPS[prefs.pace]} m/s).{" "}
               <a href="/methodology#paths" className="underline">
                 How paths are found
               </a>
@@ -243,7 +243,7 @@ export function DirectionsPanel({
   );
 }
 
-function RouteCard({ c, on, onSelect }: { c: Candidate; on: boolean; onSelect: () => void }) {
+function RouteCard({ c, on, onSelect, mps }: { c: Candidate; on: boolean; onSelect: () => void; mps: number }) {
   const m = c.metrics;
   const barriers = m.steps_count + m.raised_kerbs + m.barriers;
   return (
@@ -255,7 +255,7 @@ function RouteCard({ c, on, onSelect }: { c: Candidate; on: boolean; onSelect: (
       className={`relative block w-full border-l-4 px-4 py-3 text-left transition-colors ${on ? "border-meets bg-meets-soft/45" : "border-transparent hover:bg-sunken/60"}`}
     >
       <span className="flex items-baseline gap-2">
-        <span className={`text-lg font-bold tabular-nums ${c.issues.length ? "text-ink" : "text-meets"}`}>{fmtMin(m.length_m)}</span>
+        <span className={`text-lg font-bold tabular-nums ${c.issues.length ? "text-ink" : "text-meets"}`}>{fmtMin(m.length_m, mps)}</span>
         <span className="text-sm text-ink-2 tabular-nums">{fmtM(m.length_m)}</span>
         <span className="ml-auto text-sm text-ink-2 tabular-nums">↑ {Math.round(m.climb_m)} m</span>
       </span>
@@ -296,7 +296,17 @@ function RouteDetail({ c, onHover, onFocus }: { c: Candidate; onHover: (p: [numb
       {c.elevation.length > 1 && (
         <div>
           <h3 className="mb-1 text-sm font-bold">Elevation</h3>
-          <ElevationChart points={c.elevation} color="#1f5fad" label="chosen path" height={120} onPoint={(p) => onHover(p ? [p.lon, p.lat] : null)} />
+          <ElevationChart
+            points={c.elevation}
+            color="#1f5fad"
+            label="chosen path"
+            height={130}
+            width={340}
+            onPoint={(p) => onHover(p ? [p.lon, p.lat] : null)}
+            markers={c.notes
+              .filter((n) => n.kind !== "no_sidewalk")
+              .map((n) => ({ d: n.atM + (n.lengthM ?? 0) / 2, color: n.kind === "steep" ? "#e5953d" : "#b93d0b", ring: n.kind === "unknown_crossing" }))}
+          />
         </div>
       )}
       <div>

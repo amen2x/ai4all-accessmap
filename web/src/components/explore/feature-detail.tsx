@@ -11,10 +11,10 @@ import { EvidenceBadge, type Evidence } from "./evidence";
 type Row = { label: string; value: string | null; evidence?: Evidence; note?: string };
 
 const KERB_STATUS_TEXT: Record<string, string> = {
-  step_free: "Step-free kerbs documented",
-  raised: "A raised or rolled kerb is documented",
-  kerb_type_unknown: "A kerb is mapped, but its type is not",
-  undocumented: "No kerb information",
+  step_free: "Step-free curbs documented",
+  raised: "A raised or rolled curb is documented",
+  kerb_type_unknown: "A curb is mapped, but its type is not",
+  undocumented: "No curb information",
 };
 const KERB_SOURCE_TEXT: Record<string, string> = {
   tagged: "tagged on the crossing itself",
@@ -66,7 +66,7 @@ function describe(layer: LayerKey, p: Props): { title: string; rows: Row[] } {
       return {
         title: "Pedestrian crossing",
         rows: [
-          { label: "Kerbs", value: KERB_STATUS_TEXT[p.kerb_status as string], evidence: p.kerb_status === "undocumented" ? undefined : "derived", note: p.kerb_source ? `Combined ${KERB_SOURCE_TEXT[p.kerb_source as string]}.` : undefined },
+          { label: "Curbs", value: KERB_STATUS_TEXT[p.kerb_status as string], evidence: p.kerb_status === "undocumented" ? undefined : "derived", note: p.kerb_source ? `Combined ${KERB_SOURCE_TEXT[p.kerb_source as string]}.` : undefined },
           { label: "Control", value: label(p.control), evidence: doc },
           { label: "Tactile paving", value: v(p.tactile), evidence: doc },
           { label: "Traffic island", value: p.island ? "yes" : null, evidence: doc },
@@ -199,13 +199,6 @@ function describe(layer: LayerKey, p: Props): { title: string; rows: Row[] } {
       };
     }
     case "evidence": {
-      const STATUS: Record<string, string> = {
-        agreeing: "Two or more sources agree",
-        single: "One source only",
-        conflicting: "Sources conflict",
-        outdated: "Evidence is old or superseded by newer evidence",
-        unknown: "Crossing mapped; no source records its kerbs",
-      };
       const NAME: Record<string, string> = { osm: "OpenStreetMap", sdot: "Seattle city record", dcgis: "DC city record", nycdot: "NYC DOT survey", ps: "Project Sidewalk", project_sidewalk: "Project Sidewalk", crowd: "Project Sidewalk", city: "City record" };
       const claims = typeof p.sources === "string" && p.sources
         ? (p.sources as string).split(";").map((part) => {
@@ -215,11 +208,11 @@ function describe(layer: LayerKey, p: Props): { title: string; rows: Row[] } {
           })
         : [];
       return {
-        title: STATUS[p.status as string] ?? "Evidence",
+        title: "Ramp evidence at this corner",
         rows: [
           { label: "Best-supported answer", value: p.class === "ramp" ? "ramp / step-free" : p.class === "no_ramp" ? "no ramp / raised kerb" : null, evidence: "derived" },
           ...claims.map((c, i) => ({ label: i === 0 ? "What each source says" : " ".repeat(i), value: c })),
-          { label: "Decision rule", value: v(p.rule), note: "See Methodology: rules R0–R6 decide the status from sources and dates; no probability is invented." },
+          { label: "Decision rule", value: v(p.rule), note: "A fixed rule over the sources and their dates decides this status; no probability is invented. See How it works." },
         ],
       };
     }
@@ -320,52 +313,154 @@ export function FeatureDetail({
 
   const known = rows.filter((r) => r.value !== null);
   const unknown = rows.filter((r) => r.value === null);
+  const verdictNow = layer === "pmr" ? null : verdict(layer, data?.props[index]);
+  // Key facts, minus whatever the verdict already says.
+  const facts = known.filter((r) => r.label.trim() && r.value!.length <= 60 && !(verdictNow && SAID_BY_VERDICT.has(r.label))).slice(0, 3);
+  const sourceName = source ? (source.name ?? source.id) : null;
 
   return (
-    <section aria-labelledby="feature-title" className="rounded-lg border border-rule bg-surface p-4">
+    <section aria-labelledby="feature-title">
       <div className="flex items-start gap-3">
-        <h2 id="feature-title" className="text-base font-bold leading-snug">
+        <h2 id="feature-title" className="text-[1.2rem] leading-snug font-bold">
           {title}
         </h2>
-        <button type="button" onClick={onClose} className="ml-auto rounded-md px-2 py-1 text-sm text-ink-3 hover:bg-sunken" aria-label="Close details">
-          ✕
+        <button type="button" onClick={onClose} className="-mt-1 -mr-1 ml-auto flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink-2 hover:bg-sunken" aria-label="Close details">
+          <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+          </svg>
         </button>
       </div>
-      {known.length > 0 && (
-        <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-          {known.map((r) => (
+      {verdictNow && (
+        <p className={`mt-2 flex items-start gap-2 rounded-xl px-3 py-2.5 text-sm font-bold ${TONE[verdictNow.tone]}`}>
+          <span className={`mt-1 h-2.5 w-2.5 shrink-0 rounded-full ${DOT[verdictNow.tone]}`} aria-hidden="true" />
+          <span>
+            {verdictNow.text}
+            {verdictNow.sub && <span className="block text-xs font-normal opacity-90">{verdictNow.sub}</span>}
+          </span>
+        </p>
+      )}
+      {facts.length > 0 && (
+        <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
+          {facts.map((r) => (
             <div key={r.label} className="contents">
               <dt className="text-ink-3">{r.label}</dt>
-              <dd>
-                <span className="font-bold">{r.value}</span> {r.evidence && <EvidenceBadge evidence={r.evidence} />}
-                {r.note && <span className="mt-0.5 block text-xs text-ink-3">{r.note}</span>}
-              </dd>
+              <dd className="font-bold">{r.value}</dd>
             </div>
           ))}
         </dl>
       )}
-      {unknown.length > 0 && (
-        <p className="mt-3 text-sm text-ink-3">
-          <span className="font-bold text-ink-2">Not recorded by this source:</span> {unknown.map((r) => r.label.toLowerCase()).join(", ")}.
-          Unknown does not mean inaccessible.
-        </p>
-      )}
-      {source && (
-        <p className="mt-3 border-t border-rule pt-2 text-xs text-ink-3">
-          Source: {source.name ?? source.id}
-          {source.licence ? ` · ${source.licence}` : ""}
-          {link && (
-            <>
-              {" · "}
-              <a className="underline underline-offset-2 hover:text-ink" href={link} target="_blank" rel="noreferrer">
-                View on OpenStreetMap
-              </a>
-            </>
+      <details className="group mt-3 rounded-xl border border-rule">
+        <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 text-sm font-bold hover:bg-sunken/60">
+          Sources and evidence
+          {sourceName && <span className="truncate font-normal text-ink-3">· {sourceName}</span>}
+          <svg viewBox="0 0 24 24" className="ml-auto h-4 w-4 shrink-0 text-ink-3 transition-transform group-open:rotate-180" aria-hidden="true">
+            <path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+          </svg>
+        </summary>
+        <div className="border-t border-rule px-3 pt-2 pb-3">
+          {known.length > 0 && (
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+              {known.map((r) => (
+                <div key={r.label} className="contents">
+                  <dt className="text-ink-3">{r.label}</dt>
+                  <dd>
+                    <span className="font-bold">{r.value}</span> {r.evidence && <EvidenceBadge evidence={r.evidence} />}
+                    {r.note && <span className="mt-0.5 block text-xs text-ink-3">{r.note}</span>}
+                  </dd>
+                </div>
+              ))}
+            </dl>
           )}
-        </p>
-      )}
+          {unknown.length > 0 && (
+            <p className="mt-3 text-sm text-ink-3">
+              <span className="font-bold text-ink-2">Not recorded:</span> {unknown.map((r) => r.label.toLowerCase()).join(", ")}. Unknown does not mean inaccessible.
+            </p>
+          )}
+          {source && (
+            <p className="mt-3 border-t border-rule pt-2 text-xs text-ink-3">
+              Source: {source.name ?? source.id}
+              {source.licence ? ` · ${source.licence}` : ""}
+              {link && (
+                <>
+                  {" · "}
+                  <a className="underline underline-offset-2 hover:text-ink" href={link} target="_blank" rel="noreferrer">
+                    View on OpenStreetMap
+                  </a>
+                </>
+              )}
+            </p>
+          )}
+        </div>
+      </details>
     </section>
   );
+}
+
+/** Rows the verdict already expresses; they stay in "Sources and evidence". */
+const SAID_BY_VERDICT = new Set(["Curbs", "Type", "Wheelchair", "Step-free", "Presence", "Wheelchair ramp", "Step count", "Condition", "Decision rule", "Rank in this area", "Labels merged", "Caveat"]);
+
+type Tone = "good" | "bad" | "unknown" | "info";
+const TONE: Record<Tone, string> = { good: "bg-meets-soft text-[#16467f]", bad: "bg-fails-soft text-[#8a2d07]", unknown: "bg-unknown-soft text-ink-2", info: "bg-sunken text-ink-2" };
+const DOT: Record<Tone, string> = { good: "bg-meets", bad: "bg-fails", unknown: "border-2 border-unknown bg-white", info: "bg-ink-3" };
+const ROUGH = ["bad", "very_bad", "horrible", "very_horrible", "impassable"];
+
+/** The one thing to know about a feature, in plain words, and whether it helps, hinders or is unknown. */
+export function verdict(layer: LayerKey, p: Props | undefined): { tone: Tone; text: string; sub?: string } | null {
+  if (!p) return null;
+  const yn = (w: unknown, yes: string, no: string, limited: string, none: string): { tone: Tone; text: string } =>
+    w === "yes" || w === "designated" ? { tone: "good", text: yes } : w === "no" ? { tone: "bad", text: no } : w === "limited" ? { tone: "unknown", text: limited } : { tone: "unknown", text: none };
+  switch (layer) {
+    case "crossings":
+      if (p.kerb_status === "step_free") return { tone: "good", text: "Step-free curbs documented", sub: "Mapped in OpenStreetMap; not checked on the ground." };
+      if (p.kerb_status === "raised") return { tone: "bad", text: "Raised curb documented", sub: "A wheelchair or stroller may not get across here." };
+      if (p.kerb_status === "kerb_type_unknown") return { tone: "unknown", text: "Curb mapped, but not whether it is step-free" };
+      return { tone: "unknown", text: "Nobody has recorded these curbs", sub: "They may be step-free, or not." };
+    case "kerbs":
+      if (["flush", "lowered", "no"].includes(p.kerb as string)) return { tone: "good", text: "Step-free curb documented" };
+      if (p.kerb === "raised" || p.kerb === "rolled") return { tone: "bad", text: "Raised curb documented" };
+      return { tone: "unknown", text: "Curb type not recorded" };
+    case "barriers":
+      return yn(p.wheelchair, "Passable by wheelchair (mapped)", "Not passable by wheelchair (mapped)", "Partly passable (mapped)", "Whether a wheelchair can pass is not recorded");
+    case "places":
+      return yn(p.wheelchair, "Wheelchair accessible (mapped)", "Not wheelchair accessible (mapped)", "Partly accessible (mapped)", "Wheelchair access not recorded");
+    case "entrances":
+      if (p.step_free === true) return { tone: "good", text: "Step-free entrance (mapped)" };
+      if (p.step_free === false) return { tone: "bad", text: `Entrance has ${typeof p.step_count === "number" ? `${p.step_count} step${p.step_count === 1 ? "" : "s"}` : "steps"} (mapped)` };
+      return { tone: "unknown", text: "Whether this entrance has steps is not recorded" };
+    case "paths":
+      if (p.kind === "steps")
+        return p.ramp_wheelchair === "yes"
+          ? { tone: "good", text: "Stairs with a wheelchair ramp (mapped)" }
+          : { tone: "bad", text: `Stairs${typeof p.step_count === "number" ? `: ${p.step_count} steps` : ""}`, sub: p.ramp_wheelchair === "no" ? "Mapped without a ramp." : "No ramp is mapped." };
+      if (p.wheelchair === "no") return { tone: "bad", text: "Mapped as not wheelchair accessible" };
+      if (ROUGH.includes(p.smoothness as string)) return { tone: "bad", text: "Rough surface (mapped)" };
+      if (typeof p.width_m === "number" && p.width_m < 0.9) return { tone: "bad", text: `Narrow: ${p.width_m.toFixed(2)} m (mapped)` };
+      return null;
+    case "ramps":
+      if (p.presence === "missing") return { tone: "bad", text: "No curb ramp at this corner", sub: "City record." };
+      if (["poor", "very_poor", "non_compliant"].includes(p.condition as string)) return { tone: "bad", text: "Curb ramp in poor condition", sub: `City record: ${CONDITION_TEXT[p.condition as string] ?? p.condition}.` };
+      return { tone: "good", text: "Curb ramp recorded by the city" };
+    case "sidewalks":
+      if (["poor", "very_poor"].includes(p.condition as string)) return { tone: "bad", text: "Sidewalk in poor condition", sub: "City record." };
+      if (["good", "excellent"].includes(p.condition as string)) return { tone: "good", text: "Sidewalk in good condition", sub: "City record." };
+      return p.condition ? { tone: "info", text: `Condition: ${CONDITION_TEXT[p.condition as string] ?? String(p.condition)}` } : { tone: "unknown", text: "Condition not assessed" };
+    case "ps": {
+      const t = p.label_type as string;
+      const when = p.image_date ? `In street-level imagery from ${p.image_date}; it may have changed.` : undefined;
+      if (t === "CurbRamp" || t === "Crosswalk" || t === "Signal") return { tone: "good", text: `${PS_TYPE_TEXT[t]} seen by volunteers`, sub: when };
+      return { tone: "bad", text: `${PS_TYPE_TEXT[t] ?? t} reported by volunteers`, sub: when };
+    }
+    case "evidence":
+      if (p.status === "agreeing") return { tone: "good", text: "Sources agree" };
+      if (p.status === "conflicting") return { tone: "bad", text: "Sources contradict each other", sub: "Worth checking on the ground." };
+      if (p.status === "outdated") return { tone: "unknown", text: "Evidence is old or superseded" };
+      if (p.status === "single") return { tone: "info", text: "Only one source" };
+      return { tone: "unknown", text: "No source records this corner" };
+    case "disagree":
+      return { tone: "bad", text: "Sources contradict each other here", sub: "At least one is wrong or out of date." };
+    default:
+      return null;
+  }
 }
 
 export const EVIDENCE_TEXT = VOCAB.evidence;
