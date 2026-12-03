@@ -5,6 +5,7 @@ import { layerSpecs } from "@/components/explore/explore-map";
 
 import fixture from "./__fixtures__/layer_parity.json";
 import { analyzeArea, distanceM } from "./analysis";
+import { BASEMAP_SOURCE, buildingLabelSpecs } from "./basemap";
 import { decodeLayer, toGeoJson, type DecodedLayer, type LayerFile } from "./layers";
 import { formatAddress, Gazetteer, parseCoordinates, type GazEntry } from "./location-search";
 import { EMPTY_STATE, fromLegacy, parseWorkspace, serializeWorkspace } from "./workspace-state";
@@ -42,6 +43,16 @@ describe("explorer map style", () => {
     );
     const errors = validateStyleMin({ version: 8, sources, layers: layerSpecs() } as never);
     expect(errors.map((e) => e.message)).toEqual([]);
+  });
+
+  it("building labels are valid MapLibre style spec", () => {
+    const style = {
+      version: 8,
+      glyphs: "https://example.org/{fontstack}/{range}.pbf",
+      sources: { [BASEMAP_SOURCE]: { type: "vector", tiles: ["https://example.org/{z}/{x}/{y}.pbf"] } },
+      layers: buildingLabelSpecs(),
+    };
+    expect(validateStyleMin(style as never).map((e) => e.message)).toEqual([]);
   });
 });
 

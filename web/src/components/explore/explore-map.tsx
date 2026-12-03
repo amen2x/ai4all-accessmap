@@ -6,7 +6,7 @@ import type { ExpressionSpecification, FilterSpecification, GeoJSONSource, Layer
 import { useEffect, useRef, useState } from "react";
 
 import { useSheetInset } from "@/components/app-shell";
-import { createBaseMap } from "@/lib/basemap";
+import { addBuildingLabels, createBaseMap } from "@/lib/basemap";
 import { DEFAULT_CRITERIA } from "@/lib/criteria";
 import {
   C,
@@ -286,6 +286,7 @@ export function ExploreMap(props: ExploreMapProps) {
       { ...start, maxZoom: 20, minZoom: 1.5 },
       (map) => {
         mapRef.current = map;
+        addBuildingLabels(map); // before the data layers, so they draw on top
         for (const id of SOURCES)
           if (!map.getSource(id))
             map.addSource(id, id === "issues" ? { type: "geojson", data: geo.current[id] ?? EMPTY, cluster: true, clusterRadius: 44, clusterMaxZoom: ISSUE_ZOOM - 1 } : { type: "geojson", data: geo.current[id] ?? EMPTY });

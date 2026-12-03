@@ -3,7 +3,7 @@
  * self-hosted worker, a quiet basemap, and a plain fallback style if the
  * basemap cannot be fetched (offline, blocked, rate-limited).
  */
-import type { Map as MlMap, MapOptions, StyleSpecification } from "maplibre-gl";
+import type { ExpressionSpecification, LayerSpecification, Map as MlMap, MapOptions, StyleSpecification } from "maplibre-gl";
 
 export const BASEMAP_URL = "https://tiles.openfreemap.org/styles/positron";
 export const FALLBACK_STYLE: StyleSpecification = {
@@ -36,6 +36,65 @@ export function quietBasemap(map: MlMap): void {
       map.setPaintProperty(layer.id, "line-opacity", 0.55);
     }
   }
+}
+
+/** The basemap's vector source (OpenMapTiles schema); absent in the fallback style. */
+export const BASEMAP_SOURCE = "openmaptiles";
+
+/** Basemap text in the same expression the basemap uses for street names. */
+const BASEMAP_NAME: ExpressionSpecification = ["coalesce", ["get", "name_en"], ["get", "name"]];
+
+/**
+ * Labels for buildings, drawn from the basemap's own tiles: the names of mapped
+ * places (shops, schools, libraries, hospitals...) on their building from street
+ * zoom, and house numbers when zoomed in further. Bus stops are left out (they
+ * are not buildings). Kept quiet and grey so AccessMap's data reads first.
+ */
+export function buildingLabelSpecs(font: string[] = ["Noto Sans Regular"]): LayerSpecification[] {
+  return [
+    {
+      id: "bm-building-name",
+      type: "symbol",
+      source: BASEMAP_SOURCE,
+      "source-layer": "poi",
+      minzoom: 16,
+      filter: ["all", ["has", "name"], ["!=", ["get", "class"], "bus"]],
+      layout: {
+        "text-field": BASEMAP_NAME,
+        "text-font": font,
+        "text-size": ["interpolate", ["linear"], ["zoom"], 16, 10.5, 19, 12.5],
+        "text-max-width": 8,
+        "text-padding": 4,
+        "symbol-sort-key": ["coalesce", ["get", "rank"], 100],
+      },
+      paint: { "text-color": "#5b5b57", "text-halo-color": "#ffffff", "text-halo-width": 1.2 },
+    },
+    {
+      id: "bm-building-number",
+      type: "symbol",
+      source: BASEMAP_SOURCE,
+      "source-layer": "housenumber",
+      minzoom: 17.5,
+      layout: {
+        "text-field": ["to-string", ["get", "housenumber"]],
+        "text-font": font,
+        "text-size": 9.5,
+        "text-padding": 2,
+      },
+      paint: { "text-color": "#9a9a94", "text-halo-color": "#ffffff", "text-halo-width": 1 },
+    },
+  ];
+}
+
+/** Add building labels under any layers added later; a no-op on the fallback style (no tiles, no glyphs). */
+export function addBuildingLabels(map: MlMap): void {
+  const style = map.getStyle();
+  if (!style.glyphs || !map.getSource(BASEMAP_SOURCE)) return;
+  // The basemap's upright font (its first symbol layer is the italic water label).
+  const font = style.layers
+    .map((l) => (l.type === "symbol" ? (l.layout?.["text-font"] as string[] | undefined) : undefined))
+    .find((f) => Array.isArray(f) && f.some((name) => /regular/i.test(name)));
+  for (const spec of buildingLabelSpecs(font)) if (!map.getLayer(spec.id)) map.addLayer(spec);
 }
 
 let stylePromise: Promise<StyleSpecification | null> | null = null;
