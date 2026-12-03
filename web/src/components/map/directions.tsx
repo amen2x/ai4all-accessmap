@@ -60,9 +60,15 @@ export function DirectionsPanel({
   onPickMode,
   onShare,
   shared,
+  avoidCount,
+  onAvoid,
+  onClearAvoid,
 }: {
   onShare: () => void;
   shared: boolean;
+  avoidCount: number;
+  onAvoid: (n: RouteNote) => void;
+  onClearAvoid: () => void;
   regions: RegionMeta[];
   activeRegion: string | null;
   from: Place | null;
@@ -208,6 +214,18 @@ export function DirectionsPanel({
                 <span>No mapped path keeps all of your settings. The paths below are the ones that break them least. Each card says how.</span>
               </p>
             )}
+            {avoidCount > 0 && (
+              <p className={`mx-3 mt-3 flex items-center gap-2 rounded-xl p-3 text-sm ${result.avoidIgnored ? "bg-fails-soft text-ink" : "bg-sunken text-ink-2"}`}>
+                <span className="flex-1">
+                  {result.avoidIgnored
+                    ? `No path is left if ${avoidCount === 1 ? "that place is" : "those places are"} avoided (it is the only way in or out), so these paths still use ${avoidCount === 1 ? "it" : "them"}.`
+                    : `Avoiding ${avoidCount} ${avoidCount === 1 ? "place" : "places"} you chose on this trip.`}
+                </span>
+                <button type="button" onClick={onClearAvoid} className="shrink-0 rounded-full px-3 py-1 text-sm font-bold text-brand hover:bg-surface">
+                  Clear
+                </button>
+              </p>
+            )}
             {result.arrival?.kind === "step_free_entrance" && (
               <p className="mx-3 mt-3 flex gap-2 rounded-xl bg-meets-soft p-3 text-sm text-ink">
                 <IInfo className="mt-0.5 h-[18px] w-[18px] shrink-0 text-meets" />
@@ -260,7 +278,7 @@ export function DirectionsPanel({
                 <IChevronDown className={`h-4 w-4 transition-transform ${showAll ? "rotate-180" : ""}`} />
               </button>
             )}
-            {cands[selected] && <RouteDetail c={cands[selected]} onHover={onHover} onFocus={onFocus} />}
+            {cands[selected] && <RouteDetail c={cands[selected]} onHover={onHover} onFocus={onFocus} onAvoid={onAvoid} />}
             <div className="mx-3 mt-3">
               <button type="button" onClick={onShare} className="flex items-center gap-2 rounded-full border border-rule-strong px-4 py-2 text-sm font-bold text-meets hover:bg-meets-soft/50">
                 <IShare className="h-[18px] w-[18px]" />
@@ -328,7 +346,7 @@ function RouteCard({ c, on, onSelect, mps }: { c: Candidate; on: boolean; onSele
   );
 }
 
-function RouteDetail({ c, onHover, onFocus }: { c: Candidate; onHover: (p: [number, number] | null) => void; onFocus: (lon: number, lat: number) => void }) {
+function RouteDetail({ c, onHover, onFocus, onAvoid }: { c: Candidate; onHover: (p: [number, number] | null) => void; onFocus: (lon: number, lat: number) => void; onAvoid: (n: RouteNote) => void }) {
   const groups = (["stairs", "raised_kerb", "barrier", "steep", "unknown_crossing", "no_sidewalk"] as NoteKind[]).map((k) => ({ k, items: c.notes.filter((n) => n.kind === k) })).filter((g) => g.items.length);
   return (
     <section aria-label="About the chosen path" className="mx-3 mt-3 space-y-4 rounded-2xl border border-rule p-3">
@@ -367,10 +385,10 @@ function RouteDetail({ c, onHover, onFocus }: { c: Candidate; onHover: (p: [numb
                   </summary>
                   <ul className="mb-1 ml-8 space-y-0.5">
                     {items.slice(0, 12).map((n, i) => (
-                      <li key={i}>
+                      <li key={i} className="flex items-start gap-1">
                         <button
                           type="button"
-                          className="w-full rounded px-2 py-1 text-left text-xs text-ink-2 hover:bg-sunken"
+                          className="min-w-0 flex-1 rounded px-2 py-1 text-left text-xs text-ink-2 hover:bg-sunken"
                           onMouseEnter={() => onHover([n.lon, n.lat])}
                           onMouseLeave={() => onHover(null)}
                           onFocus={() => onHover([n.lon, n.lat])}
@@ -379,6 +397,16 @@ function RouteDetail({ c, onHover, onFocus }: { c: Candidate; onHover: (p: [numb
                         >
                           {fmtM(n.atM)} from the start: {noteDetail(n)}
                         </button>
+                        {(n.edges?.length || n.node !== undefined) && (
+                          <button
+                            type="button"
+                            onClick={() => onAvoid(n)}
+                            aria-label={`Avoid this: ${NOTE_TEXT[n.kind].toLowerCase()} ${fmtM(n.atM)} from the start`}
+                            className="shrink-0 rounded-full border border-rule-strong px-2 py-0.5 text-xs font-bold text-ink-2 hover:border-ink hover:text-ink"
+                          >
+                            Avoid
+                          </button>
+                        )}
                       </li>
                     ))}
                     {items.length > 12 && <li className="px-2 text-xs text-ink-3">and {items.length - 12} more</li>}

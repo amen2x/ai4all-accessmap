@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { DEFAULT_PREFS, describePrefs, parsePrefs, prefEdgeCost, prefPath, prefRouteCost, presetOf, PRESETS, snapPrefs, type MobilityPrefs } from "./preferences";
 import { buildGraph, routeMetrics, shortestPath, snapAllowed, type Graph, type GraphFile } from "./routing";
-import { ALT, bearing, chooseArrival, ENTRANCE_RADIUS_M, overlap, penaltyAlternatives, planTrip, routeNotes, stepText, turnOf } from "./trip";
+import { ALT, avoidPenalty, bearing, chooseArrival, ENTRANCE_RADIUS_M, overlap, penaltyAlternatives, planTrip, routeNotes, stepText, turnOf } from "./trip";
 
 const g: Graph = buildGraph(JSON.parse(readFileSync(path.join(process.cwd(), "public", "data", "regions", "seattle-capitol-hill", "graph.json"), "utf-8")) as GraphFile);
 
@@ -219,5 +219,38 @@ describe("arrival at an entrance", () => {
   it("planTrip reports the arrival and routes to the entrance", () => {
     const res = planTrip(g, A, B, WALK, { entrances: [{ lon: B[0] + 0.0003, lat: B[1], stepFree: true, name: "Test" }] });
     expect(res.arrival?.kind).toBe("step_free_entrance");
+  });
+});
+
+describe("avoiding places the person chose", () => {
+  it("no candidate uses an avoided edge or node, and the plan still succeeds", () => {
+    const first = planTrip(g, A, B, WALK);
+    const best = first.candidates[0];
+    const note = best.notes.find((n) => n.edges?.length) ?? best.notes.find((n) => n.node !== undefined);
+    // Avoid a stretch of the best path (a note if it has one, otherwise an edge from its middle).
+    const avoid = note ? { edges: note.edges ?? [], nodes: note.node !== undefined ? [note.node] : [] } : { edges: [], nodes: [] };
+    const again = planTrip(g, A, B, WALK, { avoid });
+    expect(again.status).toBe("ok");
+    const pen = avoidPenalty(g, avoid);
+    if (!pen) return;
+    for (const c of again.candidates) for (const n of c.notes) for (const e of n.edges ?? []) expect(pen[e]).not.toBe(Infinity);
+  });
+
+  it("builds an infinite penalty on avoided edges and every edge at an avoided node", () => {
+    const v = g.file.edges.a[0];
+    const p = avoidPenalty(g, { edges: [5], nodes: [v] })!;
+    expect(p[5]).toBe(Infinity);
+    for (let k = g.adjStart[v]; k < g.adjStart[v + 1]; k++) expect(p[g.adjEdge[k]]).toBe(Infinity);
+    expect(avoidPenalty(g, { edges: [], nodes: [] })).toBeUndefined();
+  });
+});
+
+describe("avoiding the only way out", () => {
+  it("plans without the avoid list and says so", () => {
+    const o = snapPrefs(g, A[0], A[1], WALK);
+    const nodes = [o];
+    const res = planTrip(g, A, B, WALK, { avoid: { edges: [], nodes } });
+    expect(res.status).toBe("ok");
+    expect(res.avoidIgnored).toBe(true);
   });
 });

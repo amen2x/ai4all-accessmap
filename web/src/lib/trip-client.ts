@@ -4,7 +4,7 @@
  * fixed profiles) and then the full one (adding the multi-objective trade-offs).
  */
 import type { MobilityPrefs } from "./preferences";
-import type { TripResult } from "./trip";
+import type { Avoid, TripResult } from "./trip";
 
 type Pending = { resolve: (r: TripResult) => void; reject: (e: Error) => void; onPartial?: (r: TripResult) => void };
 
@@ -43,20 +43,21 @@ function getWorker(): Worker | null {
   return worker;
 }
 
-async function onMainThread(region: string, a: [number, number], b: [number, number], prefs: MobilityPrefs): Promise<TripResult> {
+async function onMainThread(region: string, a: [number, number], b: [number, number], prefs: MobilityPrefs, avoid?: Avoid): Promise<TripResult> {
   const [{ loadGraph }, { planTrip }] = await Promise.all([import("./routing"), import("./trip")]);
-  return planTrip(await loadGraph(region), a, b, prefs);
+  return planTrip(await loadGraph(region), a, b, prefs, { avoid });
 }
 
-export function planTripAsync(region: string, a: [number, number], b: [number, number], prefs: MobilityPrefs, onPartial?: (r: TripResult) => void): Promise<TripResult> {
+export function planTripAsync(region: string, a: [number, number], b: [number, number], prefs: MobilityPrefs, opts: { avoid?: Avoid; onPartial?: (r: TripResult) => void } = {}): Promise<TripResult> {
+  const { avoid, onPartial } = opts;
   const w = getWorker();
-  if (!w) return onMainThread(region, a, b, prefs);
+  if (!w) return onMainThread(region, a, b, prefs, avoid);
   const id = ++seq;
   mark("am:trip-request");
   return new Promise<TripResult>((resolve, reject) => {
     pending.set(id, { resolve, reject, onPartial });
-    w.postMessage({ id, region, a, b, prefs });
-  }).catch((e: Error) => (e.message === "worker unavailable" ? onMainThread(region, a, b, prefs) : Promise.reject(e)));
+    w.postMessage({ id, region, a, b, prefs, avoid });
+  }).catch((e: Error) => (e.message === "worker unavailable" ? onMainThread(region, a, b, prefs, avoid) : Promise.reject(e)));
 }
 
 /** Start the worker and fetch a region's graph before anyone asks for a trip. */

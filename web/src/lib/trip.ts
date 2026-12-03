@@ -30,6 +30,15 @@ export interface RouteNote {
   /** stretch length for steep / no_sidewalk notes; estimated grade for steep */
   lengthM?: number;
   grade?: number;
+  /** the network edges (or node) behind the note, so the person can ask to avoid it */
+  edges?: number[];
+  node?: number;
+}
+
+/** Parts of the network the person asked to avoid on this trip. */
+export interface Avoid {
+  edges: number[];
+  nodes: number[];
 }
 
 export interface Candidate {
@@ -62,6 +71,8 @@ export interface TripResult {
   ms: { prefs: number; profiles: number; front: number; total: number };
   /** how the destination was reached: a mapped step-free entrance, or a warning that the mapped entrances have steps */
   arrival?: Arrival | null;
+  /** avoiding what the person chose left no path at all, so these paths ignore it */
+  avoidIgnored?: boolean;
 }
 
 export interface Entrance {
@@ -167,24 +178,25 @@ export function routeNotes(g: Graph, r: Route, steepAbove: number): RouteNote[] 
     const kind = g.kind[e];
     const kerb = g.edgeKerb[e];
     const [lon, lat] = edgeMid(g, e);
-    if (kind === "steps" && E.ramp[e] !== 1) out.push({ kind: "stairs", lon, lat, atM: d + L / 2 });
-    if (kerb === "raised") out.push({ kind: "raised_kerb", lon, lat, atM: d + L / 2 });
-    else if (kind === "crossing" && UNKNOWN_KERB.has(kerb)) out.push({ kind: "unknown_crossing", lon, lat, atM: d + L / 2 });
+    if (kind === "steps" && E.ramp[e] !== 1) out.push({ kind: "stairs", lon, lat, atM: d + L / 2, edges: [e] });
+    if (kerb === "raised") out.push({ kind: "raised_kerb", lon, lat, atM: d + L / 2, edges: [e] });
+    else if (kind === "crossing" && UNKNOWN_KERB.has(kerb)) out.push({ kind: "unknown_crossing", lon, lat, atM: d + L / 2, edges: [e] });
     const r0 = E.rise_dm[e];
     const gr = r0 !== null && r0 !== undefined && L >= 10 ? Math.abs(r0 / 10 / L) : null;
     const stretch: NoteKind | null = gr !== null && gr > steepAbove ? "steep" : kind === "street_unknown" ? "no_sidewalk" : null;
     if (stretch && open && open.kind === stretch) {
       open.lengthM! += L;
+      open.edges!.push(e);
       if (stretch === "steep") open.grade = Math.max(open.grade ?? 0, gr!);
     } else {
       if (open) out.push(open);
-      open = stretch ? { kind: stretch, lon, lat, atM: d, lengthM: L, ...(stretch === "steep" ? { grade: gr! } : {}) } : null;
+      open = stretch ? { kind: stretch, lon, lat, atM: d, lengthM: L, edges: [e], ...(stretch === "steep" ? { grade: gr! } : {}) } : null;
     }
     d += L;
     const v = r.nodes[i + 1];
     if (i < r.edges.length - 1) {
-      if (g.nodeKerb[v] === "raised") out.push({ kind: "raised_kerb", lon: g.lon[v], lat: g.lat[v], atM: d });
-      if (g.file.nodes.barrier[v] === 1) out.push({ kind: "barrier", lon: g.lon[v], lat: g.lat[v], atM: d });
+      if (g.nodeKerb[v] === "raised") out.push({ kind: "raised_kerb", lon: g.lon[v], lat: g.lat[v], atM: d, node: v });
+      if (g.file.nodes.barrier[v] === 1) out.push({ kind: "barrier", lon: g.lon[v], lat: g.lat[v], atM: d, node: v });
     }
   });
   if (open) out.push(open);
@@ -193,8 +205,8 @@ export function routeNotes(g: Graph, r: Route, steepAbove: number): RouteNote[] 
 
 export const ALT = { penalty: 1.6, maxOverlap: 0.7, maxStretch: 1.3, tries: 4, keep: 2 } as const;
 
-export function penaltyAlternatives(g: Graph, o: number, t: number, prefs: MobilityPrefs, strict: boolean, best: Route): Route[] {
-  const penalty = new Float64Array(g.m).fill(1);
+export function penaltyAlternatives(g: Graph, o: number, t: number, prefs: MobilityPrefs, strict: boolean, best: Route, base?: Float64Array): Route[] {
+  const penalty = base ? Float64Array.from(base) : new Float64Array(g.m).fill(1);
   const bestCost = prefRouteCost(g, best, prefs);
   const found: Route[] = [best];
   const out: Route[] = [];
@@ -223,11 +235,31 @@ function issuesFor(m: Candidate["metrics"], p: MobilityPrefs): string[] {
   return out;
 }
 
-type PlanOpts = { maxSettled?: number; maxCandidates?: number; front?: boolean; entrances?: Entrance[] };
+type PlanOpts = { maxSettled?: number; maxCandidates?: number; front?: boolean; entrances?: Entrance[]; avoid?: Avoid };
+
+/** Per-edge cost multipliers: Infinity on avoided edges and on every edge touching an avoided node. */
+export function avoidPenalty(g: Graph, avoid: Avoid | undefined): Float64Array | undefined {
+  if (!avoid || (!avoid.edges.length && !avoid.nodes.length)) return undefined;
+  const p = new Float64Array(g.m).fill(1);
+  for (const e of avoid.edges) if (e >= 0 && e < g.m) p[e] = Infinity;
+  for (const v of avoid.nodes) if (v >= 0 && v < g.n) for (let k = g.adjStart[v]; k < g.adjStart[v + 1]; k++) p[g.adjEdge[k]] = Infinity;
+  return p;
+}
+
+/** Whether a route uses anything the person asked to avoid. */
+function usesAvoided(r: Route, penalty: Float64Array | undefined): boolean {
+  return !!penalty && r.edges.some(({ edge }) => penalty[edge] === Infinity);
+}
 
 export function planTrip(g: Graph, a: [number, number], b0: [number, number], prefs: MobilityPrefs, opts: PlanOpts = {}): TripResult {
   const { target, arrival } = chooseArrival(b0, opts.entrances ?? []);
-  return { ...planCore(g, a, target, prefs, opts), arrival };
+  const res = planCore(g, a, target, prefs, opts);
+  // If avoiding what the person chose cuts the start or destination off entirely, say so and plan without it.
+  if (res.status === "no_path" && opts.avoid && (opts.avoid.edges.length || opts.avoid.nodes.length)) {
+    const free = planCore(g, a, target, prefs, { ...opts, avoid: undefined });
+    if (free.status === "ok") return { ...free, arrival, avoidIgnored: true };
+  }
+  return { ...res, arrival };
 }
 
 function planCore(g: Graph, a: [number, number], b: [number, number], prefs: MobilityPrefs, opts: PlanOpts): TripResult {
@@ -240,23 +272,24 @@ function planCore(g: Graph, a: [number, number], b: [number, number], prefs: Mob
 
   const routes: Array<{ id: string; origin: Candidate["origin"]; route: Route }> = [];
   let relaxed = false;
-  let pref = prefPath(g, o, t, prefs, true);
+  const block = avoidPenalty(g, opts.avoid);
+  let pref = prefPath(g, o, t, prefs, true, block);
   if (!pref) {
-    pref = prefPath(g, o, t, prefs, false);
+    pref = prefPath(g, o, t, prefs, false, block);
     relaxed = pref !== null;
   }
   if (pref) routes.push({ id: "prefs", origin: "preference", route: pref });
   // Alternatives that keep the same preferences (iterative penalty method): make the edges of
   // the paths found so far more expensive and search again. Accept a new path only if it is
   // substantially different and not much worse by the person's own yardstick.
-  if (pref) for (const alt of penaltyAlternatives(g, o, t, prefs, !relaxed, pref)) routes.push({ id: `alt-${routes.length}`, origin: "preference", route: alt });
+  if (pref) for (const alt of penaltyAlternatives(g, o, t, prefs, !relaxed, pref, block)) routes.push({ id: `alt-${routes.length}`, origin: "preference", route: alt });
   const t1 = now();
 
   for (const p of PROFILES) {
     const po = snapAllowed(g, a[0], a[1], p.id as Profile);
     const pt = snapAllowed(g, b[0], b[1], p.id as Profile);
     const r = po >= 0 && pt >= 0 && po !== pt ? shortestPath(g, po, pt, p.id as Profile) : null;
-    if (r) routes.push({ id: p.id, origin: "profile", route: r });
+    if (r && !usesAvoided(r, block)) routes.push({ id: p.id, origin: "profile", route: r });
   }
   const t2 = now();
 
@@ -267,7 +300,10 @@ function planCore(g: Graph, a: [number, number], b: [number, number], prefs: Mob
     const res = paretoPaths(g, so, st, { maxSettled: opts.maxSettled ?? 300_000 });
     const shown = displayFront(res.paths);
     front = { found: res.paths.length, shown: shown.length, complete: res.complete };
-    shown.forEach((i) => routes.push({ id: `front-${i}`, origin: "tradeoff", route: paretoRoute(res.paths[i]) }));
+    shown.forEach((i) => {
+      const r = paretoRoute(res.paths[i]);
+      if (!usesAvoided(r, block)) routes.push({ id: `front-${i}`, origin: "tradeoff", route: r });
+    });
   }
   const t3 = now();
 

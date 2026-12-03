@@ -4,6 +4,14 @@ All notable changes to AccessMap. Dates are 2026.
 
 ## [2.1.0-dev] — unreleased (branch `feature/accessmap-v2`) — map-first, multi-source product
 
+### Refinement milestone 8 (2026-12-03): avoid this
+- Anything listed "Along this path" (stairs, raised curbs, barriers, steep stretches,
+  crossings with unrecorded curbs, streets without a mapped sidewalk) has an "Avoid" button;
+  the trip replans with those edges or nodes forbidden (infinite cost in the preference
+  search and its alternatives; other candidates using them are dropped). The choice belongs
+  to that start-destination pair and can be cleared. If avoiding leaves no path at all (the
+  only way in or out), the paths ignore it and the panel says why.
+
 ### Refinement milestone 7 (2026-12-02): How it works
 - "How it works" opens with six plain-language cards (sources, unknowns, cross-checks,
   directions, beyond the areas, limits) linking into the technical documentation.

@@ -207,7 +207,11 @@ function WorkspaceReady({ index }: { index: RegionsIndex }) {
   // Paths first: decoding map data competes with the worker's reply for the main thread, so new
   // map data waits while a trip is being planned (measured: ~1-2 s sooner on a fresh load).
   // Pace only changes time estimates, so it is not part of what makes a new plan.
-  const tripKey = s.dir && s.from && s.to ? JSON.stringify([s.from.lon, s.from.lat, s.to.lon, s.to.lat, { ...prefs, pace: null }]) : null;
+  // Places the person asked to avoid belong to one start-destination pair.
+  const endpoints = s.dir && s.from && s.to ? [s.from.lon, s.from.lat, s.to.lon, s.to.lat].join() : null;
+  const [avoidState, setAvoidState] = useState<{ key: string; edges: number[]; nodes: number[] } | null>(null);
+  const avoid = useMemo(() => (endpoints && avoidState?.key === endpoints ? { edges: avoidState.edges, nodes: avoidState.nodes } : { edges: [], nodes: [] }), [endpoints, avoidState]);
+  const tripKey = s.dir && s.from && s.to ? JSON.stringify([s.from.lon, s.from.lat, s.to.lon, s.to.lat, { ...prefs, pace: null }, avoid]) : null;
   const planning = !!tripKey && (trip.status === "idle" || trip.status === "loading" || (trip.status === "ready" && trip.key !== tripKey));
   const regionData = useRegionData(region, wanted, enabled.has("pmr"), planning);
 
@@ -270,7 +274,7 @@ function WorkspaceReady({ index }: { index: RegionsIndex }) {
       setTrip({ status: "loading", key: tripKey });
       setRouteSelId(null);
     });
-    planTripAsync(ra.id, [s.from.lon, s.from.lat], [s.to.lon, s.to.lat], prefs, (partial) => !cancelled && setTrip({ status: "ready", key: tripKey, result: partial }))
+    planTripAsync(ra.id, [s.from.lon, s.from.lat], [s.to.lon, s.to.lat], prefs, { avoid, onPartial: (partial) => !cancelled && setTrip({ status: "ready", key: tripKey, result: partial }) })
       .then((result) => !cancelled && setTrip({ status: "ready", key: tripKey, result }))
       .catch((e: Error) => !cancelled && setTrip({ status: "error", key: tripKey, message: e.message }));
     return () => {
@@ -471,6 +475,14 @@ function WorkspaceReady({ index }: { index: RegionsIndex }) {
         onFocus={(lon, lat) => fly([lon, lat], 18.5)}
         pickMode={pickMode}
         onPickMode={setPickMode}
+        avoidCount={avoid.edges.length + avoid.nodes.length}
+        onAvoid={(n) => {
+          if (!endpoints) return;
+          const base = avoidState?.key === endpoints ? avoidState : { key: endpoints, edges: [] as number[], nodes: [] as number[] };
+          setAvoidState({ key: endpoints, edges: [...base.edges, ...(n.edges ?? [])], nodes: n.node !== undefined ? [...base.nodes, n.node] : base.nodes });
+          setHover(null);
+        }}
+        onClearAvoid={() => setAvoidState(null)}
         onShare={share}
         shared={shared}
       />

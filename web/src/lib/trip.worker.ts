@@ -7,7 +7,7 @@
 import { loadLayer } from "./layers";
 import { layerUrl } from "./regions";
 import { loadGraph } from "./routing";
-import { planTrip, type Entrance } from "./trip";
+import { planTrip, type Avoid, type Entrance } from "./trip";
 import type { MobilityPrefs } from "./preferences";
 
 export type WorkerRequest = TripRequest | { warm: string };
@@ -18,6 +18,7 @@ export interface TripRequest {
   a: [number, number];
   b: [number, number];
   prefs: MobilityPrefs;
+  avoid?: Avoid;
 }
 
 /** Mapped entrances of an area (from its OSM points), decoded here so the main thread never pays for it. */
@@ -49,12 +50,12 @@ ctx.onmessage = async (e: MessageEvent<WorkerRequest>) => {
     void entrances(e.data.warm);
     return;
   }
-  const { id, region, a, b, prefs } = e.data;
+  const { id, region, a, b, prefs, avoid } = e.data;
   try {
     const [g, ents] = await Promise.all([loadGraph(region), entrances(region)]);
     // Fast searches first so paths appear at once; the slower trade-off search completes the list.
-    ctx.postMessage({ id, result: planTrip(g, a, b, prefs, { front: false, entrances: ents }), partial: true });
-    ctx.postMessage({ id, result: planTrip(g, a, b, prefs, { entrances: ents }) });
+    ctx.postMessage({ id, result: planTrip(g, a, b, prefs, { front: false, entrances: ents, avoid }), partial: true });
+    ctx.postMessage({ id, result: planTrip(g, a, b, prefs, { entrances: ents, avoid }) });
   } catch (err) {
     ctx.postMessage({ id, error: err instanceof Error ? err.message : String(err) });
   }
